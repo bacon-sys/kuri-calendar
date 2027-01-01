@@ -58,10 +58,10 @@ const week = (first, list, n = 7) => {
   return { bars, days, depth: i => lanes.reduce((m, r, l) => r.some(([p, q]) => i >= p && i <= q) ? l + 1 : m, 0) };
 };
 /** 格子放不下時：先留最後一行給「還有幾件」。 */
-const fit = (w, i, max) => {
+const fit = (w, i, max, aside) => { // aside：「還有幾件」寫在日期旁邊，不佔一行
   const bars = w.bars.filter(b => i >= b.a && i <= b.z), all = bars.length + w.days[i].length, d = w.depth(i);
   if (d + w.days[i].length <= max) return { lanes: max, show: w.days[i].length, more: 0 };
-  const lanes = Math.max(0, max - 1), show = Math.max(0, lanes - Math.min(d, lanes)), more = all - bars.filter(b => b.l < lanes).length - show;
+  const lanes = aside ? max : Math.max(0, max - 1), show = Math.max(0, lanes - Math.min(d, lanes)), more = all - bars.filter(b => b.l < lanes).length - show;
   return { lanes, show, more };
 };
 

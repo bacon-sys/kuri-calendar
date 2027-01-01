@@ -46,6 +46,12 @@ with sync_playwright() as p:
     g.evaluate("()=>{F.add('家庭日曆','爺爺生日',Core.ymd(Date.now()),Core.plus(Core.ymd(Date.now()),1));kuriChanged()}"); g.wait_for_selector('.Bq:has-text("爺爺生日")'); t('手機同步進來的會自己出現', True)
     g.evaluate("k=>kuriGo({d:Core.ymd(Date.now()),add:1})"); g.wait_for_selector('#f-t'); t('從小工具新增', True); act('close'); g.evaluate("()=>kuriGo({d:Core.ymd(Date.now())})"); g.wait_for_selector('.sheet .leaf'); act('close')
     act('menu'); act('set'); g.locator('[data-a=theme][data-v=night]').tap(); act('close'); shot('16-night')
+    g.set_viewport_size({'width': 360, 'height': 716}); g.evaluate("()=>{kuriTest.cfg.theme='day';const d=Date.now(),D=n=>Core.plus(Core.ymd(d),n);for(const n of[0,1,2,6,7])for(const[t,h]of[['晨間導護','07:30'],['九年級第八節課','16:10'],['全校教職員工會議','13:10'],['田徑隊移地訓練行前會','17:20']])F.add('會議研習',t+n,D(n)+'T'+h,D(n)+'T'+h.replace(/:../,':59'));F.add('全校行事曆','田徑隊外縣市移地訓練',D(5),D(9));kuriChanged()}"); g.wait_for_timeout(400); g.locator('.Pf [data-v=month]').tap(); g.wait_for_timeout(300); shot('18-month-full')
+    line = "()=>{const A=[...document.querySelectorAll('.W')].flatMap(w=>[...w.querySelectorAll('.B')].map(b=>b.getBoundingClientRect()).map(b=>[...w.querySelectorAll('.ev')].map(e=>e.getBoundingClientRect()).filter(e=>Math.abs(e.left-b.left)<8).map(e=>Math.abs(e.left-b.left)))).flat();return [A.length,Math.max(...A)]}"
+    n = g.evaluate("()=>Math.max(...[...document.querySelectorAll('.C')].map(c=>c.querySelectorAll('.ev').length))"); t(f'月檢視一格放得下五行（{n}）', n >= 5); l = g.evaluate(line); t(f'整天的和其他行程左邊對齊（{l}）', l[0] > 0 and l[1] < .6)
+    t('一行看得到四個字', g.evaluate("()=>{const e=[...document.querySelectorAll('.C .ev span')][0],s=getComputedStyle(e);return e.clientWidth/parseFloat(s.fontSize)>=4}")); g.locator('.Pf [data-v=week]').tap(); g.wait_for_timeout(300); shot('19-week-full'); t('一週沒有超出', g.evaluate(fits)); act('menu'); act('set'); g.wait_for_timeout(200); shot('20-set')
+    for k in (1, 2, 0): g.locator(f'[data-a=txt][data-v="{k}"]').tap(); act('close'); ok_ = g.evaluate(fits); g.locator('.Pf [data-v=month]').tap(); g.wait_for_timeout(200); t(f'字級 {k} 沒有超出', ok_ and g.evaluate(fits)); shot(f'21-txt{k}'); g.locator('.Pf [data-v=week]').tap(); act('menu'); act('set')
+    act('close')
     for W, HH in [(360, 640), (412, 880)]: g.set_viewport_size({'width': W, 'height': HH}); g.wait_for_timeout(300); t(f'{W} 沒有超出', g.evaluate(fits)); shot(f'17-{W}')
     t('沒有程式錯誤：' + '；'.join(errs[:3]), not errs); b.close()
 print(f'{ok}/{ok + bad} 通過'); sys.exit(1 if bad else 0)
