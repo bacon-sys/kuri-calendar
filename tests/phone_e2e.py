@@ -61,6 +61,7 @@ with sync_playwright() as p:
     t('一行看得到四個字', g.evaluate("()=>{const e=[...document.querySelectorAll('.C .ev span')][0],s=getComputedStyle(e);return e.clientWidth/parseFloat(s.fontSize)>=4}")); g.locator('.Pf [data-v=week]').tap(); g.wait_for_timeout(300); shot('19-week-full'); t('一週沒有超出', g.evaluate(fits)); act('menu'); act('set'); g.wait_for_timeout(200); shot('20-set')
     for k in (1, 2, 0): g.locator(f'[data-a=txt][data-v="{k}"]').tap(); act('close'); ok_ = g.evaluate(fits); g.locator('.Pf [data-v=month]').tap(); g.wait_for_timeout(200); t(f'字級 {k} 沒有超出', ok_ and g.evaluate(fits)); shot(f'21-txt{k}'); g.locator('.Pf [data-v=week]').tap(); act('menu'); act('set')
     act('close')
+    act('menu'); k = g.locator('.cal').count(); g.locator('.cal:has-text("My calendar") [data-a=calset]').tap(); shot('30-calset'); act('gone'); g.wait_for_timeout(300); t('手機也能移除，提醒和小工具跟著不算', '7' in g.evaluate('()=>F.N.sent.off')); act('menu'); t('清單少一本', g.locator('.cal').count() == k - 1); act('set'); act('regain'); g.wait_for_timeout(300); act('close'); act('menu'); t('手機加回來', g.locator('.cal').count() == k); act('close')
     for W, HH in [(360, 640), (412, 880)]: g.set_viewport_size({'width': W, 'height': HH}); g.wait_for_timeout(300); t(f'{W} 沒有超出', g.evaluate(fits)); g.locator('.Pf [data-v=month]').tap(); g.wait_for_timeout(200); t(f'{W} 栗子不疊', g.evaluate(side)); g.locator('.Pf [data-v=week]').tap(); shot(f'17-{W}')
     t('沒有程式錯誤：' + '；'.join(errs[:3]), not errs); b.close()
 print(f'{ok}/{ok + bad} 通過'); sys.exit(1 if bad else 0)
