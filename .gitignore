@@ -1,2 +1,9 @@
 node_modules
 shots
+android/out/
+*.p12
+KURI_CAL_KEY*
+__pycache__/
+tests/host/cls/
+tests/host/*.apk
+tests/host/classes.dex

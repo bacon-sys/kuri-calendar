@@ -133,6 +133,10 @@ const ruleText = (o, d) => {
   let t = o.f === 'DAILY' ? o.i > 1 ? `每 ${o.i} 天` : '每天' : o.f === 'WEEKLY' ? by.length === 5 && !by.includes(0) && !by.includes(6) && o.i === 1 ? '每個上班日' : `${o.i > 1 ? `每 ${o.i} 週的星期` : '每週'}${(by.length ? [...by].sort() : [wday(d)]).map(i => WD[i]).join('、')}` : o.f === 'MONTHLY' ? `${o.i > 1 ? `每 ${o.i} 個月` : '每月'}${o.by.length ? nthName(o.by[0]) : ` ${o.md || num(d)} 日`}` : `${o.i > 1 ? `每 ${o.i} 年` : '每年'} ${mon(d)} 月 ${num(d)} 日`;
   void e; return t + (o.n ? `，共 ${o.n} 次` : o.u ? `，到 ${Number(o.u.slice(0, 4))}/${md(o.u)}` : '');
 };
+/** 整個系列挪幾天，規則裡寫死的星期、日期也跟著挪（和 Code.gs 同一套）。 */
+const ruleShift = (rule, days, d) => !days || !rule ? rule : rule.replace(/BYDAY=([^;]+)/, (m, l) => 'BYDAY=' + l.split(',').map(x => { const g = x.match(/^(-?\d+)?([A-Z]{2})$/); if (!g) return x; if (g[1]) return (g[1] === '-1' ? '-1' : Math.ceil(num(d) / 7)) + CODE[wday(d)]; return CODE[(((CODE.indexOf(g[2]) + days) % 7) + 7) % 7]; }).join(',')).replace(/BYMONTHDAY=\d+/, 'BYMONTHDAY=' + num(d)).replace(/BYMONTH=\d+/, 'BYMONTH=' + mon(d));
+/** 在這一次之前結束。orig 是這一次原本的時間，整天的事是當天的 UTC 零點。 */
+const ruleCut = (rule, orig, allDay) => rule.replace(/;?(COUNT|UNTIL)=[^;]*/g, '').replace(/^;/, '') + ';UNTIL=' + (allDay ? new Date(orig - DAY).toISOString().slice(0, 10).replace(/-/g, '') : new Date(orig - 1000).toISOString().replace(/[-:]|\.\d+/g, ''));
 const R = (f, by = [], x = {}) => ({ f, i: 1, by, md: 0, n: 0, u: '', ...x });
 const ruleList = d => [['', null], ['DAILY', R('DAILY')], ['WEEKLY', R('WEEKLY', [CODE[wday(d)]])], ['WORK', R('WEEKLY', CODE.slice(1, 6))], ['MONTHLY', R('MONTHLY', [], { md: num(d) })], ['NTH', R('MONTHLY', [nthCode(d)])], ['YEARLY', R('YEARLY')]];
 const ruleSame = (a, b, d) => (a ? ruleText(a, d) : '') === (b ? ruleText(b, d) : '');
@@ -176,5 +180,5 @@ const remind = (n, allDay) => allDay && n % 1440 ? (() => { const d = Math.ceil(
 const newId = (rnd = n => crypto.getRandomValues(new Uint8Array(n))) => 'kuri' + [...rnd(22)].map(b => '0123456789abcdefghijklmnopqrstuv'[b & 31]).join('');
 const okUrl = u => /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec$/.test(u);
 
-root.Core = { task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, tint, layer, hit, merge, words, remind, newId, okUrl };
+root.Core = { ruleShift, ruleCut, task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, tint, layer, hit, merge, words, remind, newId, okUrl };
 })(typeof module !== 'undefined' ? module.exports : self);

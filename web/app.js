@@ -8,14 +8,19 @@ const SEED = '<svg viewBox="0 0 12 18" aria-hidden="true"><path fill="#3B332E" d
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const rb = (a, n, label, more = '') => `<button class="round" data-a="${a}" aria-label="${label}" title="${label}" ${more}>${ic(n)}</button>`;
 
+// ---- 手機 App：行程走手機裡的日曆，只有待辦走網路 ----
+const Ph = self.KuriPhone, N = Ph?.N; let may = Ph ? !!N.perm() : false;
+const small = () => innerWidth <= 640;
 // ---- 存在這台的設定和上次的內容 ----
 const KEY = 'kuri-cal', DATA = 'kuri-cal-data';
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const cfg = load(KEY, { url: '', key: '', view: 'month', weeks: 3, first: 0, theme: 'auto', tab: 'cal', off: null, side: innerWidth > 900, len: 60, last: '', bell: false, tlast: '' });
+const cfg = load(KEY, { url: '', key: '', weeks: 3, first: 0, theme: 'auto', tab: 'cal', off: null, side: innerWidth > 900, view: innerWidth <= 640 ? 'week' : 'month', len: 60, last: '', bell: false, tlast: '', dm: [1440], wbg: 'wood' });
 const db = load(DATA, { cals: [], prefs: {}, ev: [], got: {}, box: [], seen: 0, todo: { lists: [], items: [], off: 1 }, did: [], rung: {} });
 db.ev = db.ev.map(C.ready); db.got = {}; if (innerWidth <= 900) cfg.side = false;
-const saveCfg = () => keep(KEY, cfg);
+const saveCfg = () => { keep(KEY, cfg); tell(); };
+const tell = () => { if (!Ph) return; Ph.setDefault(cfg.dm); N.prefs(JSON.stringify({ off: cfg.off || [], bell: !!cfg.bell, theme: cfg.theme, first: cfg.first, clear: cfg.wbg === 'clear', ink: Object.fromEntries(Object.entries(inks).map(([k, n]) => [k, C.INK[n].slice(1)])), own: Object.fromEntries(Object.entries(C.OWN).map(([k, n]) => [k, C.INK[n].slice(1)])) })); };
+const live = () => Ph ? may : !!cfg.key;
 let dataT = 0; const saveData = (hard = false) => { clearTimeout(dataT); const f = () => { const a = now() - 45 * C.DAY, z = now() + 120 * C.DAY, o = { ...db, got: {}, ev: db.ev.filter(e => e.E > a && e.S < z).map(C.strip) }; if (!keep(DATA, o)) keep(DATA, { ...o, ev: o.ev.map(({ d, ...e }) => e) }); }; if (hard) f(); else dataT = setTimeout(f, 400); };
 
 let date = C.ymd(now()), sel = date, pop = null, sheet = null, busy = 0, lost = false, sub = '', mood = null, ver = 0, slide = 0;
@@ -24,10 +29,13 @@ const today = () => C.ymd(now());
 
 // ---- 連線 ----
 class Net extends Error {}
-const call = async q => {
+const call = q => Ph && q.a[0] !== 't' ? Ph.call({ z: ZONE, ...q }) : net(q);
+const net = async q => {
+  if (!cfg.key) throw new Error('off');
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 70000); let r;
   try { const a = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ k: cfg.key, z: ZONE, ...q }), credentials: 'omit', signal: stop.signal }); r = await a.json(); }
   catch { throw new Net('連不上 Google'); } finally { clearTimeout(t); }
+  if (!r.ok && r.error === 'key' && Ph) { cfg.key = ''; db.todo = { lists: [], items: [], off: 1 }; dirty(); saveCfg(); toast('待辦的密碼不能用了，請到設定重新連線。'); throw new Error('key'); }
   if (!r.ok && r.error === 'key') { sub = '密碼不對，或這台的密碼已經停用了。'; lost = false; hello(); throw new Error('key'); }
   if (!r.ok) throw new Error(r.error || '不明的錯誤');
   return r;
@@ -42,7 +50,7 @@ const jobs = () => tmemo ??= C.tasks(db.todo.items, db.did.filter(d => d.done ==
 const shown = () => { const o = offs(), l = every().filter(e => !o.has(e.c)); return o.has('todo') || db.todo.off ? l : [...l, ...jobs().filter(t => t.ds)]; };
 const byKey = k => every().find(e => e.key === k) || jobs().find(e => e.key === k) || found.get(k);
 const calOf = id => db.cals.find(c => c.id === id);
-let inks = {}; const tints = () => { inks = C.tint(db.cals, db.prefs.ink || {}); };
+let inks = {}; const tints = () => { const g = db.prefs.byG || {}; inks = C.tint(db.cals, { ...Object.fromEntries(db.cals.filter(c => c.g && g[c.g]).map(c => [c.id, g[c.g]])), ...db.prefs.ink }); tell(); };
 const night = () => document.documentElement.dataset.tod === 'night';
 const inkOf = n => C.INK[n]?.[night() ? 2 : 1] || C.INK.slate[1];
 const ink = e => e.todo ? `--k:var(${e.late ? '--red' : '--soft'})` : `--k:${inkOf(e.k ? C.OWN[e.k] : inks[e.c])}`;
@@ -65,20 +73,20 @@ const grab = async list => {
 const grabTodo = async () => { if (!cfg.key) return; const r = await call({ a: 'todo' }); db.todo = r.off ? { lists: [], items: [], off: 1 } : { lists: r.lists, items: r.items, off: 0 }; db.todoAt = now(); dirty(); saveData(); };
 let pulling = null;
 const pull = (force = false) => pulling ??= (async () => {
-  const need = wanted().filter(m => force || now() - (db.got[m] || 0) > 4 * C.MIN), todo = force || now() - (db.todoAt || 0) > 4 * C.MIN; if (!cfg.key || (!need.length && !todo)) return;
+  const need = wanted().filter(m => force || now() - (db.got[m] || 0) > 4 * C.MIN), todo = !!cfg.key && (force || now() - (db.todoAt || 0) > 4 * C.MIN); if (!live() || (!need.length && !todo)) return;
   busy++; mark();
   try { const t = todo ? grabTodo().catch(x => { db.todoAt = now(); return x; }) : null; for (const l of runs(need)) await grab(l); const bad = await t; if (bad instanceof Net) throw bad; paint(); ringing(); }
   catch (x) { if (x instanceof Net) { lost = true; paint(); } else if (x.message !== 'key') { toast('讀取沒成功：' + human(x.message)); } return; }
   finally { busy--; mark(); }
   setTimeout(async () => { try { for (const d of [1, -1]) { const m = C.monthAdd((d > 0 ? wanted().at(-1) : wanted()[0]) + '-01', d).slice(0, 7); if (!db.got[m]) { await grab([m]); } } } catch { /* 先不管，翻到再抓 */ } }, 600);
-})().finally(() => { pulling = null; if (!lost && cfg.key && wanted().some(m => !db.got[m])) pull(); });
+})().finally(() => { pulling = null; if (!lost && live() && wanted().some(m => !db.got[m])) pull(); });
 const mark = () => { const b = $('[data-a=again]'); if (b) b.classList.toggle('spin', busy > 0 || db.box.length > 0); };
 
 // ---- 送出改動：先畫出來，再依序送 ----
 const send = (q, ev, more = {}) => { const op = { id: C.newId().slice(4, 20), q, ev, ...more }; db.box.push(op); dirty(); saveData(true); paint(); pump(); return op; };
 let pumping = false, retry = 0;
 const pump = async () => {
-  if (pumping || !db.box.length || !cfg.key) return; pumping = true; clearTimeout(retry); mark();
+  if (pumping || !db.box.length || !live()) return; pumping = true; clearTimeout(retry); mark();
   while (db.box.length) {
     const op = db.box[0], q = op.q; let r;
     try { r = await call({ ...q, o: op.id }); }
@@ -99,7 +107,7 @@ const pump = async () => {
 };
 
 // ---- 電腦提醒：栗子開著的時候才會跳 ----
-const canBell = () => 'Notification' in self;
+const canBell = () => !Ph && 'Notification' in self;
 const ringing = (quietly = false) => {
   if (!cfg.bell || !canBell() || Notification.permission !== 'granted') return; const t = now(), o = offs(), due = C.ring(every().filter(e => !o.has(e.c) && !no(e)), e => calOf(e.c)?.m, db.rung, t); if (!due.length) return;
   for (const d of due) db.rung[d.k] = d.e.E; for (const k in db.rung) if (db.rung[k] < t - C.DAY) delete db.rung[k]; saveData(true); if (quietly) return;
@@ -107,7 +115,7 @@ const ringing = (quietly = false) => {
   if (l.length > 2) note(`有 ${l.length} 件事要提醒你`, l.slice(0, 7).map(e => `${C.until(e, t)}　${nameOf(e)}`).join('\n'), 'many', l[0]); else for (const e of l) note(nameOf(e), `${C.until(e, t)}${e.l ? '・' + e.l : ''}`, e.key, e);
 };
 const note = async (title, body, tag, e) => { const o = { body, tag: 'kuri-' + tag, icon: 'icon-192.png', requireInteraction: true, data: { d: e?.ds, k: e?.key } }; try { const r = await navigator.serviceWorker?.getRegistration(); if (r?.active) return await r.showNotification(title, o); } catch { /* 改用下面的方式 */ } const n = new Notification(title, o); n.onclick = () => { focus(); show(o.data); n.close(); }; };
-const show = d => { if (!d?.d) return; sel = d.d; cfg.tab = 'day'; go(d.d); setTimeout(() => openPop(d.k, $(`.R [data-k="${CSS.escape(d.k)}"]`)), 80); };
+const show = d => { if (!d?.d) return; sel = d.d; cfg.tab = 'day'; go(d.d); setTimeout(() => openPop(d.k, $(`#view [data-k="${CSS.escape(d.k)}"]`)), 80); };
 navigator.serviceWorker?.addEventListener('message', e => e.data?.kuri && show(e.data.kuri));
 
 // ---- 栗子 ----
@@ -166,7 +174,8 @@ const times = (box, y) => {
 const theme = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60, n = cfg.theme === 'night' || (cfg.theme === 'auto' && (h >= 18.5 || h < 6)); document.documentElement.dataset.tod = n ? 'night' : 'day'; $('meta[name=theme-color]').content = n ? '#2B3149' : '#C79A63'; };
 let drag = null;
 const paint = () => {
-  if (!cfg.key || drag || $('.hello')) return; theme();
+  if (!live() || drag || $('.hello')) return; theme();
+  if (small()) return phone();
   const y = $('.Ts')?.scrollTop ?? -1, same = $('.Ts')?.dataset.v === cfg.view, low = $('.low')?.scrollTop || 0, f = document.activeElement?.dataset?.k;
   const time = cfg.view === 'day' || cfg.view === 'week';
   $('#view').innerHTML = `<div class="book ${cfg.side ? '' : 'solo'}">${cfg.side ? left() + `<div class="ring">${'<i></i>'.repeat(Math.max(6, Math.round(innerHeight / 66)))}</div>` : ''}<main class="R">${top()}<div class="${time ? 'TG' : 'G'}"></div></main></div>`;
@@ -174,6 +183,21 @@ const paint = () => {
   if ($('.low')) $('.low').scrollTop = low; if (f && !sheet) $(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
   pets(); mark();
 };
+// ---- 手機版面：一天一格，栗子在第八格 ----
+const phone = () => {
+  const time = cfg.view === 'day', wk = cfg.view === 'week', y = $('.Ts')?.scrollTop ?? -1, same = $('.Ts')?.dataset.v === 'day';
+  const t = cfg.view === 'month' ? `${date.slice(0, 4)} 年 ${C.mon(date)} 月` : time ? `${C.mon(date)} 月 ${C.num(date)} 日` : (() => { const p = C.span(cfg.view, date, cfg.weeks, cfg.first); return `${C.md(p.first)} – ${C.md(C.plus(p.first, p.n - 1))}`; })();
+  $('#view').innerHTML = `<div class="P"><header class="Ph">${rb('step', 'l', '往前', 'data-n="-1"')}<h1>${t}</h1><button class="ghost" data-a="today">今天</button>${rb('step', 'r', '往後', 'data-n="1"')}${rb('menu', 'gear', '日曆、搜尋和設定')}</header>${lost ? `<div class="note"><span>連不上 Google${Ph ? ' Tasks' : ''}，先看上次的內容。</span><button class="ghost" data-a="again">再試</button></div>` : ''}${time ? strip() : ''}<div class="Pb ${time ? 'TG' : wk ? 'cells' : 'G'} ${slide ? slide > 0 ? 'fwd' : 'rev' : ''}"></div><footer class="Pf"><div class="seg">${[['day', '日'], ['week', '週'], ['weeks', NUM[cfg.weeks] + '週'], ['month', '月']].map(([v, n]) => `<button data-a="view" data-v="${v}" aria-pressed="${cfg.view === v}">${n}</button>`).join('')}</div><button class="add" data-a="new" aria-label="新增">${ic('plus')}</button></footer></div>`;
+  slide = 0; const g = $('.Pb'); if (time) { times(g, same ? y : -1); $('.Ts').dataset.v = 'day'; } else if (wk) cells(g); else grid(g);
+  if (sheet?.live) reSheet(); pets(); N?.bars(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), !night());
+};
+const strip = () => { const a = C.weekOf(date, cfg.first), l = shown(); return `<div class="strip">${Array.from({ length: 7 }, (_, i) => { const d = C.plus(a, i), n = l.filter(e => e.ds <= d && e.de >= d).length; return `<button data-a="go" data-d="${d}" class="${d === date ? 'on' : ''} ${d === today() ? 'now' : ''}"><small>${WD[C.wday(d)]}</small>${C.num(d)}<i>${'<u></u>'.repeat(Math.min(3, n))}</i></button>`; }).join('')}</div>`; };
+const cells = box => {
+  const a = C.weekOf(date, cfg.first), list = shown(), h = (box.clientHeight - 18) / 4, lh = 21, max = Math.max(1, Math.floor((h - 36) / lh)); box.style.setProperty('--lh', lh + 'px');
+  box.innerHTML = Array.from({ length: 7 }, (_, i) => { const d = C.plus(a, i), l = C.dayList(list, d), n = l.length > max ? max - 1 : l.length; return `<section class="cell ${d === today() ? 'now' : ''} ${C.wday(d) % 6 === 0 ? 'we' : ''}" data-a="pick" data-d="${d}"><h3>${C.num(d)}<small>${WD[C.wday(d)]}</small></h3>${l.slice(0, n).map(e => e.bar ? `<div class="Bq ${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}">${esc(nameOf(e))}</div>` : ev(e)).join('')}${l.length > n ? `<div class="more">還有 ${l.length - n} 件</div>` : ''}</section>`; }).join('') + `<section class="cell scene"><p class="say">${talk(mood ? mood.t : C.say(list, today(), now()))}</p>${pet(Math.min(.5, (h - 42) / 262))}<div class="desk"></div></section>`;
+};
+const leafView = () => `<div class="top"><h2>${sel === today() ? '今天' : C.full(sel)}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>${leaf()}`;
+const menuView = () => `<div class="top"><h2>要看哪些</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>${cals()}<div class="btns three"><button class="btn line" data-a="find">${ic('find')}搜尋</button><button class="btn line" data-a="again">${ic('again')}同步</button><button class="btn line" data-a="set">${ic('gear')}設定</button></div>`;
 const go = (d, v) => { date = d; if (v) cfg.view = v; saveCfg(); shut(); paint(); pull(); };
 
 // ---- 小卡 ----
@@ -183,7 +207,7 @@ const links = t => esc(t).replace(/https?:\/\/[^\s<>"'）」，。、]+/g, u => 
 const place2 = (box, at) => { box.hidden = false; box.style.cssText = ''; const r = at?.getBoundingClientRect?.() || { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 }, W = box.offsetWidth, H = box.offsetHeight;
   box.style.left = Math.max(10, r.right + 10 + W < innerWidth ? r.right + 10 : r.left - W - 10 > 10 ? r.left - W - 10 : Math.min(r.left, innerWidth - W - 10)) + 'px'; box.style.top = Math.max(10, Math.min(r.top - 20, innerHeight - H - 10)) + 'px'; };
 const popTask = (e, at) => { const box = $('#pop'), l = db.todo.lists.find(l => l.id === e.c); box.innerHTML = `<div class="top">${canEdit(e) ? rb('edit', 'pen', '修改') + rb('del', 'bin', '刪除') : ''}${rb('shut', 'x', '關閉')}</div><h2 style="${ink(e)}"><i></i>${esc(nameOf(e))}</h2><p class="soft" style="margin:3px 0 0 28px">${e.done ? '做完了' : e.due ? C.full(e.due) + (e.late ? '　已經過了' : '') : '沒有日期'}</p>${e.d ? `<div class="ln">${ic('text')}<p class="long">${links(e.d)}</p></div>` : ''}<div class="ln">${ic('list')}<p>${esc(l?.n || '待辦')}</p></div><div class="btns"><button class="btn ${e.done ? 'line' : ''}" data-a="tick" data-k="${esc(e.key)}">${e.done ? '還沒做完' : '做完了'}</button></div>`; place2(box, at); };
-const openPop = (key, at) => {
+const openPop = (key, at) => { if (sheet?.live) close();
   const e = byKey(key); if (!e) return; pop = key; if (e.todo) return popTask(e, at); const c = calOf(e.c), w = canEdit(e), me = e.g?.find(g => g.me), box = $('#pop');
   const place = e.l && (/^https?:/.test(e.l) ? links(e.l) : `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.l)}" target="_blank" rel="noopener noreferrer">${esc(e.l)}</a>`), d = C.words(e.d);
   const bell = e.m ? e.m.length ? e.m.map(n => C.remind(n, e.a)).join('、') : '' : !e.a && c?.m.length ? c.m.map(n => C.remind(n)).join('、') : '';
@@ -307,20 +331,23 @@ const seg = (a, v, l) => `<div class="seg">${l.map(([k, n]) => `<button data-a="
 const ago = t => !t ? '還沒用過' : now() - t < 2 * C.HOUR ? '剛剛用過' : C.gap(C.ymd(t), today()) === 0 ? '今天用過' : `${C.gap(C.ymd(t), today())} 天前用過`;
 const setView = () => `<div class="top"><h2>設定</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><h3>畫面</h3>
 <div class="set"><span>亮度</span>${seg('theme', cfg.theme, [['auto', '自動'], ['day', '白天'], ['night', '夜燈']])}</div><div class="set"><span>多週檢視一次看</span>${seg('weeks', cfg.weeks, [2, 3, 4, 5, 6].map(n => [n, n + ' 週']))}</div><div class="set"><span>一週從哪天開始</span>${seg('first', cfg.first, [[0, '星期日'], [1, '星期一']])}</div><div class="set"><span>新行程預設多長</span>${seg('len', cfg.len, [[30, '30 分'], [60, '1 小時'], [90, '1.5 小時']])}</div>
-${canBell() ? `<h3>提醒</h3><button class="set" role="switch" aria-checked="${cfg.bell && Notification.permission === 'granted'}" data-a="bellset"><span>這台電腦要跳提醒<br><small class="soft">${Notification.permission === 'denied' ? '瀏覽器擋住了通知，請到網址列左邊的網站設定改成允許' : '照每個行程設定的時間。栗子要開著（可以縮小）才會跳'}</small></span><span class="sw"></span></button>${cfg.bell && Notification.permission === 'granted' ? '<div class="set"><span>看看通知長什麼樣子</span><button class="btn line" data-a="belltry">試一則</button></div>' : ''}` : ''}
-<h3>待辦</h3>${db.todo.off ? '<p class="soft">還沒開啟。到 Apps Script 換成新版程式、加入 Google Tasks API，就能在手帳裡看到 Google Tasks。</p>' : `<div class="set first"><span>Google Tasks 已經接上<br><small class="soft">${db.todo.lists.length} 個清單，${db.todo.items.length} 件還沒做完</small></span></div>`}
+${Ph ? phoneSet() : ''}${!Ph && canBell() ? `<h3>提醒</h3><button class="set" role="switch" aria-checked="${cfg.bell && Notification.permission === 'granted'}" data-a="bellset"><span>這台電腦要跳提醒<br><small class="soft">${Notification.permission === 'denied' ? '瀏覽器擋住了通知，請到網址列左邊的網站設定改成允許' : '照每個行程設定的時間。栗子要開著（可以縮小）才會跳'}</small></span><span class="sw"></span></button>${cfg.bell && Notification.permission === 'granted' ? '<div class="set"><span>看看通知長什麼樣子</span><button class="btn line" data-a="belltry">試一則</button></div>' : ''}` : ''}
+<h3>待辦</h3>${Ph ? taskLink() : db.todo.off ? '<p class="soft">還沒開啟。到 Apps Script 換成新版程式、加入 Google Tasks API，就能在手帳裡看到 Google Tasks。</p>' : `<div class="set first"><span>Google Tasks 已經接上<br><small class="soft">${db.todo.lists.length} 個清單，${db.todo.items.length} 件還沒做完</small></span></div>`}${Ph ? '' : `
 <h3>裝置和密碼</h3><p class="soft small">每台裝置用自己的密碼。掉了或換機時，在這裡單獨停用就好。</p>${keys ? keys.l.map(k => `<div class="set"><span>${esc(k.n)}${k.id === keys.me ? '（這一台）' : ''}<br><small class="soft">${C.md(C.ymd(k.at))} 建立・${ago(k.seen)}</small></span>${k.id === keys.me ? '' : `<button class="btn line" data-a="offkey" data-i="${esc(k.id)}">停用</button>`}</div>`).join('') : '<p class="soft" style="padding:10px 0">正在讀取…</p>'}${made ? `<div class="set"><div><p>新密碼只會顯示這一次：</p><p class="code">${esc(made)}</p></div></div>` : '<div class="set"><span>要在另一台裝置使用</span><button class="btn line" data-a="newkey">產生一組密碼</button></div>'}
-<h3>連線</h3><div class="set"><span>${db.seen ? `上次更新 ${C.md(C.ymd(db.seen))} ${C.hm(db.seen)}` : '還沒更新過'}<br><small class="soft">檢查只會用「栗子測試」日曆，做完會清掉</small></span><button class="btn line" data-a="check">檢查連線</button></div>${checks ? `<p style="padding-bottom:8px">${checks === 1 ? '正在檢查，大約要 20 秒…' : typeof checks === 'string' ? `<span class="red">${esc(checks)}</span>` : checks.map(c => `${c[1] ? '✓' : '✗'} ${esc(c[0])}${c[1] ? '' : `<span class="red">（${esc(c[2])}）</span>`}`).join('<br>')}</p>` : ''}<div class="set"><span>這台不再使用<br><small class="soft">清掉這台的網址、密碼和行程，Google 日曆不受影響</small></span><button class="btn red" data-a="forget">登出</button></div>`;
+<h3>連線</h3><div class="set"><span>${db.seen ? `上次更新 ${C.md(C.ymd(db.seen))} ${C.hm(db.seen)}` : '還沒更新過'}<br><small class="soft">檢查只會用「栗子測試」日曆，做完會清掉</small></span><button class="btn line" data-a="check">檢查連線</button></div>${checks ? `<p style="padding-bottom:8px">${checks === 1 ? '正在檢查，大約要 20 秒…' : typeof checks === 'string' ? `<span class="red">${esc(checks)}</span>` : checks.map(c => `${c[1] ? '✓' : '✗'} ${esc(c[0])}${c[1] ? '' : `<span class="red">（${esc(c[2])}）</span>`}`).join('<br>')}</p>` : ''}<div class="set"><span>這台不再使用<br><small class="soft">清掉這台的網址、密碼和行程，Google 日曆不受影響</small></span><button class="btn red" data-a="forget">登出</button></div>`}`;
+const bellOn = () => cfg.bell && N.notifyOn();
+const phoneSet = () => `<h3>提醒</h3><button class="set" role="switch" aria-checked="${bellOn()}" data-a="bellset"><span>由栗子提醒我<br><small class="soft">照每個行程設定的時間，App 關著也會叫你。打開後請關掉 Google 日曆的通知，才不會重複</small></span><span class="sw"></span></button>${bellOn() ? '<div class="set"><span>看看提醒長什麼樣子</span><button class="btn line" data-a="belltry">試一則</button></div>' : ''}<div class="set tall"><span>新行程預設提醒</span><div class="pick">${[[0, '準時'], [10, '10 分鐘前'], [30, '30 分鐘前'], [60, '1 小時前'], [1440, '1 天前']].map(([n, t]) => `<button data-a="dm" data-m="${n}" aria-pressed="${cfg.dm.includes(n)}">${t}</button>`).join('')}</div></div><h3>主畫面小工具</h3><div class="set tall"><span>點一種就放到主畫面<br><small class="soft">也可以長按主畫面自己找「栗子行事曆」</small></span><div class="pick">${[['book', '一週手帳 4×4'], ['month', '月曆 4×4'], ['next', '接下來 4×2']].map(([k, t]) => `<button data-a="pin" data-k="${k}">${t}</button>`).join('')}</div></div><div class="set"><span>小工具底色</span>${seg('wbg', cfg.wbg, [['wood', '木屑窩'], ['clear', '透明']])}</div>`;
+const taskLink = () => cfg.key ? `<div class="set first"><span>${db.todo.off ? '已經連線，但 Apps Script 還沒加入 Google Tasks API' : `Google Tasks 已經接上<br><small class="soft">${db.todo.lists.length} 個清單，${db.todo.items.length} 件還沒做完</small>`}</span><button class="btn line" data-a="unlink">中斷</button></div>` : `<p class="soft small">填入和電腦版一樣的網址，密碼請在電腦版「設定」另外產生一組。只有待辦會用到，行程不用。</p><input type="url" id="h-u" class="wide" placeholder="Apps Script 網址" aria-label="Apps Script 網址" autocomplete="off" style="margin-top:8px"><input type="text" id="h-k" class="wide" placeholder="密碼 xxxx-xxxx-xxxx-xxxx" aria-label="密碼" autocomplete="off" autocapitalize="off" style="margin-top:8px"><p class="err" id="h-e"></p><div class="btns"><button class="btn" data-a="link">接上待辦</button></div>`;
 const calView = () => { const c = calOf(sheet.c); return `<div class="top"><h2>${esc(c.n)}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><div class="inks" style="padding:6px 4px 16px">${Object.entries(C.INK).map(([n, v]) => `<button data-a="ink" data-k="${n}" style="--k:${inkOf(n)}" aria-pressed="${inks[c.id] === n}" title="${v[0]}" aria-label="${v[0]}">${ic('ok')}</button>`).join('')}</div>${c.w ? `<button class="set" role="switch" aria-checked="${shared(c)}" data-a="askcal"><span>改之前先問我<br><small class="soft">適合和別人共用的日曆</small></span><span class="sw"></span></button>` : '<p class="soft">這本日曆只能看，不能改。</p>'}<button class="set" data-a="only"><span>只看這一本</span></button>`; };
 const prefs = async f => { const old = JSON.stringify(db.prefs); f(db.prefs); tints(); paint(); reSheet(); try { await call({ a: 'prefs', prefs: db.prefs }); ver++; saveData(); } catch { db.prefs = JSON.parse(old); tints(); paint(); reSheet(); toast('設定沒有存進去，等一下再試。'); } };
 
 const openSheet = (view, more = {}) => { shut(); sheet = { view, ...more }; const e = $('#shade'); e.hidden = false; delete e.dataset.ask; e.innerHTML = `<div class="sheet ${more.slim ? 'slim' : ''}" role="dialog" aria-modal="true">${view()}</div>`; };
 const reSheet = () => { if (sheet?.view && $('.sheet')) { const s = $('.sheet'), y = s.scrollTop; s.innerHTML = sheet.view(); s.scrollTop = y; } };
 const close = () => { sheet = null; F = null; made = ''; const e = $('#shade'); e.hidden = true; e.innerHTML = ''; if (asking) { const a = asking; asking = null; a(''); } };
-let toastT = 0; const toast = (t, btn, long = 6000) => { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${btn ? `<button>${esc(btn[0])}</button>` : ''}`; if (btn) $('button', e).onclick = () => { e.classList.remove('on'); btn[1](); }; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), btn ? Math.max(long, 8000) : long); };
+let toastT = 0; const toast = (t, btn, long = 6000) => { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${btn ? `<button>${esc(btn[0])}</button>` : ''}`; if (btn) $('button', e).onclick = () => { e.classList.remove('on'); btn[1](); }; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), btn ? Math.max(long, 8000) : small() ? Math.min(long, 3200) : long); };
 
 // ---- 第一次連線 ----
-const hello = () => { close(); shut(); theme(); $('#view').innerHTML = `<form class="hello" novalidate><div class="kuri">${pet(.62)}<p class="say">我是栗子。把你的 <em>Google 日曆</em>交給我，我會好好抄在手帳裡。</p></div>${sub ? `<p class="err">${esc(sub)}</p>` : ''}<label>Apps Script 網址<input type="url" id="h-u" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.url)}" autocomplete="off" spellcheck="false"></label><label>密碼<input type="text" id="h-k" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label>這台叫什麼<input type="text" id="h-n" value="${/Android|iPhone|iPad/.test(navigator.userAgent) ? '我的手機' : '我的電腦'}" maxlength="20"></label><p class="err" id="h-e"></p><div class="btns"><button class="btn" type="submit">連線</button></div><p class="soft small" style="margin-top:14px">網址和密碼只存在這台的瀏覽器裡，行程直接和你的 Google 帳號往來，不會經過別的地方。</p></form>`; pets(); };
+const hello = () => { close(); shut(); theme(); if (Ph) { $('#view').innerHTML = `<div class="hello"><div class="kuri big"><p class="say">我是栗子。讓我看手機裡的 <em>Google 日曆</em>，我會好好抄在手帳裡。</p>${pet(.8)}</div><p class="soft" style="margin:12px 0 18px">行程直接存在手機的日曆裡，由手機自己和 Google 同步，沒有網路也能看、也能記。</p><button class="btn wide" data-a="allow">讓栗子看日曆</button></div>`; return pets(); } $('#view').innerHTML = `<form class="hello" novalidate><div class="kuri">${pet(.62)}<p class="say">我是栗子。把你的 <em>Google 日曆</em>交給我，我會好好抄在手帳裡。</p></div>${sub ? `<p class="err">${esc(sub)}</p>` : ''}<label>Apps Script 網址<input type="url" id="h-u" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.url)}" autocomplete="off" spellcheck="false"></label><label>密碼<input type="text" id="h-k" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label>這台叫什麼<input type="text" id="h-n" value="${small() ? '我的手機' : '我的電腦'}" maxlength="20"></label><p class="err" id="h-e"></p><div class="btns"><button class="btn" type="submit">連線</button></div><p class="soft small" style="margin-top:14px">網址和密碼只存在這台的瀏覽器裡，行程直接和你的 Google 帳號往來，不會經過別的地方。</p></form>`; pets(); };
 const join = async () => {
   const u = $('#h-u').value.trim(), k = $('#h-k').value.trim(), n = $('#h-n').value.trim() || '我的裝置', err = t => { $('#h-e').textContent = t; }, b = $('.hello .btn');
   if (!C.okUrl(u)) return err('網址要是 https://script.google.com/ 開頭、/exec 結尾的那一串。'); if (k.replace(/[^0-9a-z]/gi, '').length !== 16) return err('密碼是 16 個字，請再核對一次。');
@@ -332,13 +359,14 @@ const join = async () => {
 // ---- 按鈕 ----
 const setDay = d => { sel = d; const s = C.span(cfg.view, date, cfg.weeks, cfg.first); if (d < s.first || d > C.plus(s.first, s.n - 1)) date = d; else if (cfg.view === 'day') date = d; };
 const ACT = {
-  side: () => { cfg.side = !cfg.side; saveCfg(); paint(); }, step: b => { slide = +b.dataset.n; go(C.step(cfg.view, date, cfg.weeks, +b.dataset.n)); if (cfg.view === 'day') { sel = date; paint(); } }, mini: b => go(C.monthAdd(date.slice(0, 8) + '01', +b.dataset.n)),
-  today: () => { sel = today(); go(sel); }, view: b => { if (b.dataset.v !== cfg.view && !(cfg.view === 'month' && sel.slice(0, 7) !== date.slice(0, 7))) date = sel; go(date, b.dataset.v); },
+  side: () => { cfg.side = !cfg.side; saveCfg(); paint(); }, step: b => { slide = +b.dataset.n; if (cfg.view === 'day') sel = C.step('day', date, 1, slide); go(C.step(cfg.view, date, cfg.weeks, +b.dataset.n)); }, mini: b => go(C.monthAdd(date.slice(0, 8) + '01', +b.dataset.n)),
+  today: () => { sel = today(); go(sel); }, view: b => { if (small()) { const s = C.span(cfg.view, date, cfg.weeks, cfg.first), t = today(); date = cfg.view === 'month' && date.slice(0, 7) !== t.slice(0, 7) ? date.slice(0, 8) + '01' : t >= s.first && t < C.plus(s.first, s.n) ? t : date; if (b.dataset.v === 'day') sel = date; } else if (b.dataset.v !== cfg.view && !(cfg.view === 'month' && sel.slice(0, 7) !== date.slice(0, 7))) date = sel; go(date, b.dataset.v); },
   go: b => { sel = b.dataset.d; go(sel); }, tab: b => { if (b.dataset.t === 'day' && cfg.tab === 'day') { sel = today(); setDay(sel); } cfg.tab = b.dataset.t; saveCfg(); paint(); pull(); },
-  leaf: b => { setDay(C.plus(sel, +b.dataset.n)); paint(); pull(); }, pick: b => { shut(); setDay(b.dataset.d); if (cfg.side) { cfg.tab = 'day'; saveCfg(); } paint(); pull(); },
-  rest: b => { setDay(b.dataset.d); cfg.side = true; cfg.tab = 'day'; saveCfg(); paint(); }, newday: b => { const f = blank(b.dataset.d); f.a = true; f.e = f.s; edit(f); },
-  again: async () => { lost = false; await pump(); await pull(true); if (!lost) toast('和 Google 一樣了。', null, 2500); }, find: () => { Q = { q: '', l: null, t: 0 }; openSheet(findView); res(); $('#q').focus(); },
-  new: b => edit(blank(b?.dataset?.d || sel)), open: b => { const e = byKey(b.dataset.k); if (!e) return; if (pop === e.key) return shut(); openPop(e.key, b); },
+  leaf: b => { setDay(C.plus(sel, +b.dataset.n)); paint(); pull(); }, pick: b => { shut(); if (small()) { sel = b.dataset.d; openSheet(leafView, { live: 1 }); return pull(); } setDay(b.dataset.d); if (cfg.side) { cfg.tab = 'day'; saveCfg(); } paint(); pull(); },
+  menu: () => openSheet(menuView, { live: 1 }), rest: b => { if (small()) return ACT.pick(b); setDay(b.dataset.d); cfg.side = true; cfg.tab = 'day'; saveCfg(); paint(); }, newday: b => { const f = blank(b.dataset.d); f.a = true; f.e = f.s; edit(f); },
+  allow: () => N.askPerm(),
+  again: async () => { lost = false; if (Ph) { N.sync(); if (sheet?.live) close(); } await pump(); await pull(true); if (!lost) toast(Ph ? '請手機和 Google 同步了，有新的會自己出現。' : '和 Google 一樣了。', null, 2500); }, find: () => { Q = { q: '', l: null, t: 0 }; openSheet(findView); res(); $('#q').focus(); },
+  new: b => edit(blank(b?.dataset?.d || (small() ? cfg.view === 'day' ? date : today() : sel))), open: b => { const e = byKey(b.dataset.k); if (!e) return; if (small() && b.closest('.G')) return ACT.pick(b.closest('.W') && !b.closest('.C') ? { dataset: { d: e.ds } } : b.closest('.C')); if (pop === e.key) return shut(); openPop(e.key, b); },
   cal: b => { const o = offs(), c = b.dataset.c; if (o.has(c)) { o.delete(c); db.got = {}; } else o.add(c); cfg.off = [...o]; saveCfg(); paint(); pull(); }, calset: b => openSheet(calView, { c: b.dataset.c, slim: true }),
   only: () => { const c = sheet.c; cfg.off = db.cals.filter(q => q.id !== c).map(q => q.id); db.got = {}; saveCfg(); close(); paint(); pull(); }, ink: b => prefs(p => { p.ink = { ...inks, [sheet.c]: b.dataset.k }; }), askcal: () => { const c = calOf(sheet.c), v = !shared(c); prefs(p => { (p.ask ??= {})[c.id] = v ? 1 : 0; }); },
   poke: () => { const l = LINES.filter(q => q[1] !== mood?.t), q = l[Math.floor(Math.random() * l.length)]; mood = { pose: q[0], t: q[1] }; clearTimeout(ACT.pt); ACT.pt = setTimeout(() => { mood = null; paint(); }, 7000); if ($('.hello')) pets(); else paint(); },
@@ -351,9 +379,11 @@ const ACT = {
   bell: b => { const m = b.dataset.m; if (m === 'auto') F.m = null; else if (m === 'none') F.m = []; else { const s = new Set(F.m || []); if (s.has(+m)) s.delete(+m); else s.add(+m); F.m = [...s].sort((a, b) => a - b); } fresh(); }, own: b => { F.k = b.dataset.k; fresh(); },
   rday: b => { const r = F.rr, c = b.dataset.c, l = new Set(r.by.length ? r.by : [C.CODE[C.wday(F.s)]]); if (l.has(c)) { if (l.size > 1) l.delete(c); } else l.add(c); F.rr = { ...r, by: C.CODE.filter(q => l.has(q)) }; F.cus = true; fresh(); },
   said: () => { const r = F.hint, was = { ...F }; if (!r) return; if (F.todo) { F.t = F.said = r.t; F.due = C.ymd(r.at); fresh(); return $('#f-t').focus(); } F.t = r.t; F.said = r.t; if (!r.bare) F.s = C.ymd(r.at); if (r.day) { F.a = true; F.e = F.s; } else { F.a = false; F.st = C.hm0(r.at); if (r.end) { F.e = C.gap(C.ymd(r.at), C.ymd(r.end)) ? C.plus(F.s, 1) : F.s; F.et = C.hm0(r.end); } else toEnd(F, was.a ? { ...was, e: was.s, st: '09:00', et: C.hm0(C.ms(was.s) + (540 + cfg.len) * C.MIN) } : was); } fresh(); $('#f-t').focus(); },
-  hit: b => { const e = found.get(b.dataset.k); close(); sel = e.ds; cfg.tab = 'day'; go(e.ds); setTimeout(() => openPop(e.key, $(`.R [data-k="${CSS.escape(e.key)}"]`)), 60); },
-  set: async () => { keys = null; checks = null; openSheet(setView); try { const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { keys = { l: [], me: '' }; } if (sheet?.view === setView) reSheet(); },
-  bellset: async () => { if (cfg.bell && Notification.permission === 'granted') cfg.bell = false; else { const p = await Notification.requestPermission(); cfg.bell = p === 'granted'; if (cfg.bell) ringing(true); } saveCfg(); reSheet(); }, belltry: () => note('教學研究會', '10 分鐘後・這是試看的通知', 'try', null),
+  hit: b => { const e = found.get(b.dataset.k); close(); sel = e.ds; cfg.tab = 'day'; go(e.ds); setTimeout(() => openPop(e.key, $(`#view [data-k="${CSS.escape(e.key)}"]`)), 60); },
+  link: async b => { const u = $('#h-u').value.trim(), k = $('#h-k').value.trim(), err = t => { $('#h-e').textContent = t; }; if (!C.okUrl(u)) return err('網址要是 https://script.google.com/ 開頭、/exec 結尾的那一串。'); if (k.replace(/[^0-9a-z]/gi, '').length !== 16) return err('密碼是 16 個字，請再核對一次。'); b.disabled = true; cfg.url = u; cfg.key = k; try { const r = await net({ a: 'hi', name: '我的手機' }); db.prefs.byG = r.prefs?.ink || {}; await Ph.call({ a: 'prefs', prefs: db.prefs }); saveCfg(); await grabTodo(); tints(); paint(); reSheet(); toast(db.todo.off ? '連上了，但還沒開啟待辦。' : '待辦接上了。'); } catch (x) { cfg.key = ''; saveCfg(); b.disabled = false; err(x instanceof Net ? '連不上，請確認網路。' : x.message === 'key' ? '密碼不對，或已經停用了。' : human(x.message)); } }, unlink: () => { cfg.key = ''; db.todo = { lists: [], items: [], off: 1 }; db.box = db.box.filter(o => o.q.a[0] !== 't'); dirty(); saveCfg(); saveData(); paint(); reSheet(); },
+  dm: b => { const s = new Set(cfg.dm), m = +b.dataset.m; if (s.has(m)) s.delete(m); else s.add(m); cfg.dm = [...s].sort((a, b) => a - b); saveCfg(); db.cals.forEach(c => { c.m = cfg.dm; }); reSheet(); }, pin: b => { if (!N.pin(b.dataset.k)) toast('這個主畫面不支援，請長按主畫面，從小工具裡找「栗子行事曆」。'); }, wbg: b => { cfg.wbg = b.dataset.v; saveCfg(); reSheet(); },
+  set: async () => { keys = null; checks = null; openSheet(setView); if (Ph) return; try { const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { keys = { l: [], me: '' }; } if (sheet?.view === setView) reSheet(); },
+  bellset: async () => { if (Ph) { if (bellOn()) { cfg.bell = false; saveCfg(); return reSheet(); } cfg.bell = true; return N.askNotify(); } if (cfg.bell && Notification.permission === 'granted') cfg.bell = false; else { const p = await Notification.requestPermission(); cfg.bell = p === 'granted'; if (cfg.bell) ringing(true); } saveCfg(); reSheet(); }, belltry: () => Ph ? N.tryBell() : note('教學研究會', '10 分鐘後・這是試看的通知', 'try', null),
   theme: b => { cfg.theme = b.dataset.v; saveCfg(); paint(); reSheet(); }, weeks: b => { cfg.weeks = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, first: b => { cfg.first = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, len: b => { cfg.len = +b.dataset.v; saveCfg(); reSheet(); },
   newkey: async b => { b.disabled = true; try { made = (await call({ a: 'newkey', name: '還沒連線的裝置' })).key; const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
   offkey: async b => { b.disabled = true; try { await call({ a: 'offkey', id: b.dataset.i }); keys.l = keys.l.filter(k => k.id !== b.dataset.i); toast('停用了，那台要重新連線才能用。'); } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
@@ -388,7 +418,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (drag) return endDrag(false); if (sheet) return close(); return shut(); }
   if (sheet && e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.id === 'f-t') && F && !e.isComposing) { e.preventDefault(); return save(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]')) { e.preventDefault(); return e.target.click(); }
-  if (sheet || !cfg.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (sheet || !live() || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase(), v = { d: 'day', 1: 'day', w: 'week', 2: 'week', x: 'weeks', 3: 'weeks', m: 'month', 4: 'month' }[k];
   if (v) ACT.view({ dataset: { v } }); else if (k === 't') ACT.today(); else if (k === 'n' || k === 'c') ACT.new(); else if (k === '/') ACT.find(); else if (k === 'j' || k === 'arrowright' || k === 'pagedown') ACT.step({ dataset: { n: 1 } }); else if (k === 'k' || k === 'arrowleft' || k === 'pageup') ACT.step({ dataset: { n: -1 } }); else if (k === 'r') ACT.again(); else if (pop && k === 'e' && canEdit(byKey(pop))) ACT.edit(); else if (pop && (k === 'delete' || k === 'backspace') && canEdit(byKey(pop))) ACT.del(); else return; e.preventDefault();
 });
@@ -422,15 +452,25 @@ const endDrag = ok => {
 };
 document.addEventListener('pointerup', () => endDrag(true)); document.addEventListener('pointercancel', () => endDrag(false));
 
+// ---- 手機：左右滑翻頁、App 叫得到的事 ----
+let tx = null; document.addEventListener('touchstart', e => { const t = e.touches[0]; tx = e.touches.length === 1 && small() && !sheet && !pop && e.target.closest('.Pb,.strip') ? [t.clientX, t.clientY] : null; }, { passive: true });
+document.addEventListener('touchend', e => { if (!tx) return; const t = e.changedTouches[0], x = t.clientX - tx[0], y = t.clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y)) { quiet = now() + 350; ACT.step({ dataset: { n: x < 0 ? 1 : -1 } }); } }, { passive: true });
+self.kuriPerm = ok => { may = ok; if (!ok) { toast('沒有日曆權限，栗子看不到行程。', ['去設定', () => N.openSettings()]); return; } $('#view').innerHTML = ''; tints(); paint(); pull(true); };
+self.kuriNotify = ok => { cfg.bell = cfg.bell && ok; saveCfg(); reSheet(); if (!ok) toast('手機擋住了通知，要到設定打開。', ['去設定', () => N.openSettings()]); };
+self.kuriChanged = () => { const p = !!N?.perm(); if (p !== may) { may = p; if (!p) return hello(); $('#view').innerHTML = ''; } if (may) { db.got = {}; pull(true); } };
+self.kuriBack = () => { if (sheet) { close(); return true; } if (pop) { shut(); return true; } if (live() && date !== today() && !(today() >= C.span(cfg.view, date, cfg.weeks, cfg.first).first && today() < C.plus(C.span(cfg.view, date, cfg.weeks, cfg.first).first, C.span(cfg.view, date, cfg.weeks, cfg.first).n))) { ACT.today(); return true; } return false; };
+self.kuriGo = o => { if (!live()) return; close(); shut(); if (o.add) { edit(blank(o.d || today())); return; } sel = o.d; if (o.k) { go(o.d); return pull(true).finally(() => setTimeout(() => openPop(o.k), 60)); } go(o.d); if (small()) openSheet(leafView, { live: 1 }); };
+
 // ---- 開始 ----
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { shut(); paint(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { roll(); paint(); pump(); pull(); } else saveData(true); });
 addEventListener('online', () => { lost = false; pump(); pull(true); });
 let was = today(); const roll = () => { const t = today(); if (t !== was) { if (sel === was) sel = t; if (date === was) date = t; was = t; dirty(); } };
-setInterval(() => { if (document.hidden || !cfg.key) return; roll(); if (!sheet && !pop && !drag) paint(); pump(); pull(); }, C.MIN);
+setInterval(() => { if (document.hidden || !live()) return; roll(); if (!sheet && !pop && !drag) paint(); pump(); pull(); }, C.MIN);
 setInterval(() => { roll(); ringing(); if (document.hidden && cfg.bell && cfg.key) pull(); }, 20000);
+if (Ph) N.ready();
 self.kuriTest = { db, cfg, pull, pump, ringing, call };
-if (cfg.key && cfg.url) { tints(); paint(); pull(true); pump(); } else hello();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (Ph ? may : cfg.key && cfg.url) { tints(); paint(); pull(true); pump(); } else hello();
+if (!Ph && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 document.fonts?.ready.then(() => paint());
 })();

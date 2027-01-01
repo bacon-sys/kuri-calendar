@@ -11,7 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: 測規則和 Google 窗口
-        run: node tests/core.test.js && node tests/google.test.js
+        env: { TZ: Asia/Taipei }
+        run: node tests/core.test.js && node tests/phone.test.js && node tests/google.test.js
       - run: sed -i "s/VERSION'/${{ github.run_number }}'/" web/sw.js && head -2 web/sw.js
       - uses: actions/configure-pages@v5
         with: { enablement: true }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">栗子行事曆</string>
+    <string name="n_book">一週手帳 4×4</string><string name="n_month">月曆 4×4</string><string name="n_next">接下來 4×2</string>
+    <string name="d_book">一天一格，栗子坐在第八格</string><string name="d_month">整個月的行程</string><string name="d_next">今天和接下來的行程</string>
+    <bool name="lab">false</bool>
+    <color name="sky">#F3E1BE</color><color name="main">#A85B24</color><color name="iconbg">#CFA56C</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/sky</item><item name="android:statusBarColor">@color/sky</item><item name="android:navigationBarColor">@color/sky</item><item name="android:colorAccent">@color/main</item><item name="android:windowLightStatusBar">true</item></style>
+</resources>
