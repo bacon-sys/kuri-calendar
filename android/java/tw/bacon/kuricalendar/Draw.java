@@ -28,11 +28,15 @@ final class Draw {
         if (!p.clear()) { f.setShader(new LinearGradient(0, 0, 0, h, night ? 0xFF262B40 : 0xFFF6E7C8, night ? 0xFF2F3654 : 0xFFEFD9AE, Shader.TileMode.CLAMP)); g.drawRoundRect(0, 0, w, h, 24, 24, f); f.setShader(null); }
     }
 
-    private void box(float x, float y, float a, float b, float r, int color) { f.setStyle(Paint.Style.FILL); f.setColor(color); g.drawRoundRect(x, y, x + a, y + b, r, r, f); }
+    /** 已經結束的行程畫淡一點，和 App 裡一樣。 */
+    private float fade = 1;
+    private int dim(int c) { return (c & 0xFFFFFF) | Math.round((c >>> 24) * fade) << 24; }
+    private void past(Plan.Item i) { fade = i.end <= now ? night ? .62f : .5f : 1; }
+    private void box(float x, float y, float a, float b, float r, int color) { f.setStyle(Paint.Style.FILL); f.setColor(dim(color)); g.drawRoundRect(x, y, x + a, y + b, r, r, f); }
     private void ring(float x, float y, float a, float b, float r) { f.setStyle(Paint.Style.STROKE); f.setStrokeWidth(2); f.setColor(main); g.drawRoundRect(x + 1, y + 1, x + a - 1, y + b - 1, r, r, f); f.setStyle(Paint.Style.FILL); }
     /** 只露出放得下的前幾個字，不換行、不加點點。y 是字的垂直中心。回傳寫了多寬。 */
     private float text(String s, float x, float y, float size, int color, float room) {
-        t.setTextSize(size); t.setColor(color); t.setTextAlign(Paint.Align.LEFT);
+        t.setTextSize(size); t.setColor(dim(color)); t.setTextAlign(Paint.Align.LEFT);
         int n = t.breakText(s, true, Math.max(0, room), null);
         if (n > 0 && n < s.length() && Character.isHighSurrogate(s.charAt(n - 1))) n--;
         Paint.FontMetrics m = t.getFontMetrics();
@@ -76,7 +80,8 @@ final class Draw {
             float n = text("" + d.getDayOfMonth(), x + 9, y + 13, 17, is ? main : ink, a); text(Plan.wd(d), x + 14 + n, y + 14, 12.5f, soft, 40); box(x + 8, y + 24, a - 16, 1.2f, 0, line);
             List<Plan.Item> l = Plan.on(list, d); for (int e = 0; is && l.size() > max && e < l.size(); ) if (!l.get(e).all && l.get(e).end <= now) l.remove(e); else e++; /* 放不下時，今天先收起已經結束的 */ int k = l.size() > max ? max - 1 : l.size();
             if (max == 1 && l.size() > 1) { text("・" + l.size() + " 件", x + 30 + n, y + 14, 12.5f, main, a); k = 1; }
-            for (int j = 0; j < k; j++) row(l.get(j), x + 8, y + 27 + j * lh, a - 13, 13, lh);
+            for (int j = 0; j < k; j++) { past(l.get(j)); row(l.get(j), x + 8, y + 27 + j * lh, a - 13, 13, lh); }
+            fade = 1;
             if (l.size() > k && max > 1) text("還有 " + (l.size() - k) + " 件", x + 8, y + 27 + k * lh + lh / 2, 12.5f, main, a);
         }
         return bit;
@@ -97,7 +102,8 @@ final class Draw {
             if (i % 7 > 0) box(x, y, 1, ch, 0, line); if (i >= 7) box(x, y, cw, 1, 0, line);
             if (is) box(x + cw / 2 - 11, y + 2, 22, 16, 8, main); mid("" + d.getDayOfMonth(), x + cw / 2, y + 10, 12.5f, is ? on : out ? (soft & 0xFFFFFF) | 0x99000000 : ink);
             List<Plan.Item> l = Plan.on(list, d); int k = Math.min(max, l.size());
-            for (int j = 0; j < k; j++) { int q = l.get(j).color(night); box(x + 2, y + 20 + j * lh, cw - 3.5f, lh - 1.5f, 3.5f, tint(q)); text(l.get(j).title, x + 4, y + 20 + j * lh + (lh - 1.5f) / 2, 10, q, cw - 6.5f); }
+            for (int j = 0; j < k; j++) { past(l.get(j)); int q = l.get(j).color(night); box(x + 2, y + 20 + j * lh, cw - 3.5f, lh - 1.5f, 3.5f, tint(q)); text(l.get(j).title, x + 4, y + 20 + j * lh + (lh - 1.5f) / 2, 10, q, cw - 6.5f); }
+            fade = 1;
             if (l.size() > k) { String s = "+" + (l.size() - k); text(s, x + cw - 3 - wide(s, 10), y + 10, 10, main, 30); }
         }
         return bit;
