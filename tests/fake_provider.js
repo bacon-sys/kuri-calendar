@@ -28,7 +28,7 @@ root.FakeProvider = () => {
     remove: J(id => { const r = R(id); W(r.calendar_id); r.deleted = 1; for (const x of rows) if (x.original_id === id) x.deleted = 1; return {}; }), attend: J((id, s) => { R(id).g = R(id).g.map(g => g.me ? { ...g, s: ['', 'accepted', 'declined', '', 'tentative'][s] } : g); return {}; }),
     sync: () => {}, prefs: t => { N.sent = JSON.parse(t); }, askPerm: () => { perm = true; root.kuriPerm?.(true); }, bars: () => {}, ready: () => {}, notifyOn: () => true, askNotify: () => root.kuriNotify?.(true), tryBell: () => { N.tried = 1; }, pin: k => { N.pinned = k; return true; }, openSettings: () => {}, version: () => '1.0',
   };
-  const cal = (n, color, lv = 700, more) => { const c = { id: cals.length + 1, n, g: n + '@g', lv, color, vis: 1, prim: 0, ...more }; cals.push(c); return c.id; };
+  const cal = (n, color, lv = 700, more) => { const c = { id: cals.length + 1, n, g: n + '@g', lv, color, vis: 1, prim: 0, goo: 1, ...more }; cals.push(c); return c.id; };
   const ms = s => s.length === 10 ? Date.parse(s + 'T00:00Z') : Date.parse(s + '+08:00');
   const add = (c, title, s, e, rrule, more) => { const r = { _id: ++seq, calendar_id: cals.find(k => k.n === c).id, title, dtstart: ms(s), allDay: s.length === 10 ? 1 : 0, eventTimezone: s.length === 10 ? 'UTC' : 'Asia/Taipei', m: [1440], sy: 1, ...(rrule ? { rrule, duration: s.length === 10 ? `P${(ms(e) - ms(s)) / DAY}D` : `P${(ms(e) - ms(s)) / 1000}S` } : { dtend: ms(e) }), ...more }; rows.push(r); return r; };
   return { N, cals, rows, cal, add, deny: () => { perm = false; } };

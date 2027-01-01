@@ -37,8 +37,8 @@ final class Cal {
 
     static JSONArray calendars(Context c) throws JSONException {
         JSONArray a = new JSONArray();
-        try (Cursor q = c.getContentResolver().query(Calendars.CONTENT_URI, new String[] {Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.OWNER_ACCOUNT, Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CALENDAR_COLOR, Calendars.VISIBLE, Calendars.IS_PRIMARY, Calendars.ACCOUNT_NAME}, Calendars.SYNC_EVENTS + "=1", null, Calendars._ID)) {
-            while (q != null && q.moveToNext()) a.put(new JSONObject().put("id", q.getLong(0)).put("n", q.getString(1)).put("g", q.getString(2)).put("lv", q.getInt(3)).put("color", String.format("#%06x", q.getInt(4) & 0xFFFFFF)).put("vis", q.getInt(5)).put("prim", q.isNull(6) ? (String.valueOf(q.getString(2)).equals(q.getString(7)) ? 1 : 0) : q.getInt(6)));
+        try (Cursor q = c.getContentResolver().query(Calendars.CONTENT_URI, new String[] {Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.OWNER_ACCOUNT, Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CALENDAR_COLOR, Calendars.VISIBLE, Calendars.IS_PRIMARY, Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE}, Calendars.SYNC_EVENTS + "=1", null, Calendars._ID)) {
+            while (q != null && q.moveToNext()) a.put(new JSONObject().put("id", q.getLong(0)).put("n", q.getString(1)).put("g", q.getString(2)).put("lv", q.getInt(3)).put("color", String.format("#%06x", q.getInt(4) & 0xFFFFFF)).put("vis", q.getInt(5)).put("prim", q.isNull(6) ? (String.valueOf(q.getString(2)).equals(q.getString(7)) ? 1 : 0) : q.getInt(6)).put("goo", "com.google".equals(q.getString(8)) ? 1 : 0)); // goo：會和 Google 同步的
         }
         return a;
     }

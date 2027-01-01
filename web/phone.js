@@ -16,7 +16,7 @@ const make = (N, box = root.localStorage) => {
     if (i.g?.length) o.g = i.g;
     return o;
   };
-  const cals = () => get('calendars').map(c => ({ id: String(c.id), g: c.g || '', n: c.n || c.g || '日曆', w: c.lv >= 500 ? 1 : 0, bg: c.color || '', on: c.vis ? 1 : 0, p: c.prim ? 1 : 0, m: def }));
+  const cals = () => get('calendars').map(c => ({ id: String(c.id), g: c.g || '', n: c.n || c.g || '日曆', w: c.lv >= 500 ? 1 : 0, bg: c.color || '', on: c.vis ? 1 : 0, p: c.goo && c.prim ? 1 : 0, ...(!c.goo && { loc: 1 }), m: def }));
   const list = (from, to, text = '') => get('instances', +new Date(from), +new Date(to), text);
   const look = (id, t) => { const i = list(t - 1, t + 1).find(i => String(i.ev) === String(id)) || list(t - C.DAY, t + C.DAY).find(i => String(i.ev) === String(id)); return i && slim(i); };
 
@@ -84,6 +84,13 @@ const make = (N, box = root.localStorage) => {
   };
   const back = q => { if (q.re) put(q.c, q.re, q.m); else if (q.rr) set(+q.id, { rrule: q.rr }); else if ('ex' in q) set(+q.id, { exdate: q.ex }); else set(+q.id, { eventStatus: 1 }); return { many: 1 }; };
   const WRITE = { add, edit, del, back, rsvp: q => { get('attend', split(q.id).ev, { accepted: 1, declined: 2, tentative: 4 }[q.s]); return { many: 1 }; } };
+  /** 只存在這支手機、不會到 Google 的行程（前後一年），一個系列算一件。有單獨改過的重複行程不搬，免得弄丟改過的那幾次。 */
+  const strays = () => {
+    const on = new Set(cals().filter(c => c.loc && c.w).map(c => c.id)), m = new Map(); if (!on.size) return [];
+    for (const i of list(Date.now() - 366 * C.DAY, Date.now() + 366 * C.DAY)) { const id = i.oi || i.ev; if (on.has(String(i.c)) && !m.has(id)) m.set(id, { id, t: i.t || '沒有標題', d: loc(i.b, i.ad).slice(0, 10) }); }
+    return [...m.values()].filter(x => !get('exceptions', x.id).length);
+  };
+  const rescue = to => { let n = 0; for (const x of strays()) { moveTo(get('row', x.id), to, {}, ''); n++; } return n; };
   const call = async q => {
     if (q.a === 'hi') return { ok: true, cals: cals(), prefs: load('kuri-prefs', {}) };
     if (q.a === 'pull' || q.a === 'find') { const skip = new Set(q.skip || []), on = new Set(cals().map(c => c.id)); return { ok: true, cals: cals(), prefs: load('kuri-prefs', {}), bad: {}, events: list(q.from, q.to, q.q || '').map(slim).filter(e => !skip.has(e.c) && on.has(e.c)) }; }
@@ -93,7 +100,7 @@ const make = (N, box = root.localStorage) => {
     const did = load('kuri-ops', []), had = did.find(x => x[0] === q.o); if (q.o && had) return had[1]; // 寫到一半被關掉，重開時不會做兩次
     const r = { ok: true, ...WRITE[q.a](q) }; if (q.o) save('kuri-ops', [...did, [q.o, r]].slice(-20)); return r;
   };
-  return { call, cals, setDefault: m => { def = m; }, N };
+  return { call, cals, strays, rescue, setDefault: m => { def = m; }, N };
 };
 root.Phone = { make };
 if (root.KuriCal) root.KuriPhone = make(root.KuriCal);
