@@ -147,11 +147,13 @@ const left = () => {
 const cals = () => { const o = offs(); return kept().map(c => `<div class="cal" style="--k:${inkOf(inks[c.id])}"><button role="checkbox" aria-checked="${!o.has(c.id)}" data-a="cal" data-c="${esc(c.id)}"><i>${ic('ok')}</i><span title="${esc(calName(c))}">${esc(calName(c))}</span></button>${rb('calset', 'dots', c.n + '的設定', `data-c="${esc(c.id)}"`)}</div>`).join('') + (db.todo.off || !db.cals.length ? '' : `<div class="cal" style="--k:var(--soft)"><button role="checkbox" aria-checked="${!o.has('todo')}" data-a="cal" data-c="todo"><i>${ic('ok')}</i><span>待辦</span></button></div>`) || '<p class="soft">正在讀取日曆…</p>'; };
 const tick = e => `<button class="tick" data-a="tick" data-k="${esc(e.key)}" aria-label="${e.done ? '還沒做完' : '完成'}：${esc(nameOf(e))}" aria-pressed="${!!e.done}">${e.done ? SEED : '<i></i>'}</button>`;
 let idle = false;
-const qt = e => `<div class="q T ${old(e)}${e.wait ? 'wait' : ''} ${e.done ? 'done' : ''}" style="${ink(e)}">${tick(e)}<button data-a="open" data-k="${esc(e.key)}"><b>${esc(nameOf(e))}</b>${e.late ? `<small class="red">${C.md(e.due)} 就該做了</small>` : ''}</button></div>`;
+const qt = e => `<div class="q T ${old(e)}${e.wait ? 'wait' : ''} ${e.done ? 'done' : ''}" style="${ink(e)}">${tick(e)}<button data-a="open" data-k="${esc(e.key)}" title="${esc(full(e))}"><b>${esc(nameOf(e))}</b>${e.late ? `<small class="red">${C.md(e.due)} 就該做了</small>` : ''}</button></div>`;
 const extra = e => { const a = [e.bar ? e.ds !== e.de ? `${C.md(e.ds)} 到 ${C.md(e.de)}` : '' : small() ? `到 ${C.hm(e.E)}` : '', esc(e.l || '')].filter(Boolean).join('・'), d = C.words(e.d).trim(); if (!small()) { const m = [a, esc(d.replace(/\s+/g, ' '))].filter(Boolean).join('・'); return m ? `<small>${m}</small>` : ''; } return (a ? `<small>${a}</small>` : '') + (d ? `<small class="memo">${esc(d)}</small>` : ''); };
+/** 滑鼠移上去看到的全部內容。 */
+const full = e => [nameOf(e), e.todo || e.bar ? '' : `${C.hm(e.S)}–${C.hm(e.E)}`, e.l, C.words(e.d).trim()].filter(Boolean).join('\n');
 const leaf = () => {
   const l = C.dayList(shown(), sel), free = sel === today() && !db.todo.off && !offs().has('todo') ? jobs().filter(t => !t.ds) : [];
-  return `<section class="leaf"><h3>${C.num(sel)}<small>${C.mon(sel)} 月 <br>星期${WD[C.wday(sel)]}</small>${rb('leaf', 'l', '前一天', 'data-n="-1"')}${rb('leaf', 'r', '後一天', 'data-n="1"')}</h3>${l.map(e => e.todo ? qt(e) : `<button class="q ${old(e)}${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}"><s>${e.bar ? '整天' : small() ? C.hm(e.S) : `${C.hm(e.S)}–${C.hm(e.E)}`}</s><span title="${esc(nameOf(e))}"><b>${esc(nameOf(e))}</b>${extra(e)}</span></button>`).join('') || '<p class="soft" style="padding:8px 0 12px;border-top:1.5px solid var(--line)">沒有行程</p>'}${db.cals.some(c => c.w) ? `<button class="plus" data-a="new" data-d="${sel}">${ic('plus')}這天新增</button>` : ''}${free.length ? `<button class="plus" data-a="free" aria-expanded="${idle}">${ic(idle ? 'list' : 'list')}有空再做　${free.length} 件</button>${idle ? free.map(qt).join('') : ''}` : ''}</section>`;
+  return `<section class="leaf"><h3>${C.num(sel)}<small>${C.mon(sel)} 月 <br>星期${WD[C.wday(sel)]}</small>${rb('leaf', 'l', '前一天', 'data-n="-1"')}${rb('leaf', 'r', '後一天', 'data-n="1"')}</h3>${l.map(e => e.todo ? qt(e) : `<button class="q ${old(e)}${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}"><s>${e.bar ? '整天' : C.hm(e.S)}</s><span title="${esc(full(e))}"><b>${esc(nameOf(e))}</b>${extra(e)}</span></button>`).join('') || '<p class="soft" style="padding:8px 0 12px;border-top:1.5px solid var(--line)">沒有行程</p>'}${db.cals.some(c => c.w) ? `<button class="plus" data-a="new" data-d="${sel}">${ic('plus')}這天新增</button>` : ''}${free.length ? `<button class="plus" data-a="free" aria-expanded="${idle}">${ic(idle ? 'list' : 'list')}有空再做　${free.length} 件</button>${idle ? free.map(qt).join('') : ''}` : ''}</section>`;
 };
 
 // ---- 右頁 ----
@@ -498,6 +500,12 @@ setInterval(() => { roll(); ringing(); if (document.hidden && cfg.bell && cfg.ke
 if (Ph) N.ready();
 self.kuriTest = { db, cfg, pull, pump, ringing, call };
 if (Ph ? may : cfg.key && cfg.url) { tints(); paint(); pull(true); pump(); } else hello();
-if (!Ph && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!Ph && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  // 有新版就自動換上：下載好之後重新整理一次。正在填表單、看小卡或還有東西沒送出時先等等
+  const sw = navigator.serviceWorker, had = !!sw.controller; let fresh2 = false; const turn = () => { if (fresh2 && !sheet && !pop && !drag && !db.box.length) { fresh2 = false; try { sessionStorage.setItem('kuri-new', '1'); } catch { /* 沒關係 */ } saveData(true); location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (had) { fresh2 = true; turn(); } }); setInterval(turn, 3000);
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { const look = () => r.update().catch(() => {}); setInterval(look, 30 * C.MIN); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); }); }).catch(() => {});
+  try { if (sessionStorage.getItem('kuri-new')) { sessionStorage.removeItem('kuri-new'); setTimeout(() => toast('換成新版了。'), 800); } } catch { /* 沒關係 */ }
+}
 document.fonts?.ready.then(() => paint());
 })();
