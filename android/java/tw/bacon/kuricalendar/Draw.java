@@ -74,7 +74,7 @@ final class Draw {
             }
             LocalDate d = first.plusDays(i); boolean is = d.equals(today); box(x, y, a, b, 13, d.getDayOfWeek().getValue() > 5 ? we : paper); if (is) ring(x, y, a, b, 13);
             float n = text("" + d.getDayOfMonth(), x + 9, y + 13, 17, is ? main : ink, a); text(Plan.wd(d), x + 14 + n, y + 14, 12.5f, soft, 40); box(x + 8, y + 24, a - 16, 1.2f, 0, line);
-            List<Plan.Item> l = Plan.on(list, d); if (is && l.size() > max) l.removeIf(e -> !e.all && e.end <= now); int k = l.size() > max ? max - 1 : l.size();
+            List<Plan.Item> l = Plan.on(list, d); for (int e = 0; is && l.size() > max && e < l.size(); ) if (!l.get(e).all && l.get(e).end <= now) l.remove(e); else e++; // 放不下時，今天先收起已經結束的 int k = l.size() > max ? max - 1 : l.size();
             if (max == 1 && l.size() > 1) { text("・" + l.size() + " 件", x + 30 + n, y + 14, 12.5f, main, a); k = 1; }
             for (int j = 0; j < k; j++) row(l.get(j), x + 8, y + 27 + j * lh, a - 13, 13, lh);
             if (l.size() > k && max > 1) text("還有 " + (l.size() - k) + " 件", x + 8, y + 27 + k * lh + lh / 2, 12.5f, main, a);
