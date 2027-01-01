@@ -201,6 +201,20 @@ const paint = () => {
   if ($('.low')) $('.low').scrollTop = low; if (f && !sheet) $(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
   pets(); mark();
 };
+/** 左頁日曆紙照現在的樣子描一張，蓋在原來的位置。放在 body，重畫左頁時才不會被清掉。 */
+const copyLeaf = () => {
+  const a = $('.L .tear'), low = a?.closest('.low'); if (!a) return null;
+  const r = a.getBoundingClientRect(), q = low.getBoundingClientRect(), top = Math.max(r.top + 13, q.top), e = document.createElement('div'), c = a.cloneNode(true); if (q.bottom - top < 20) return null;
+  e.className = 'flying'; e.inert = true; e.setAttribute('aria-hidden', 'true'); e.style.cssText = `left:${r.left}px;top:${top}px;width:${r.width}px;height:${Math.min(r.bottom, q.bottom) - top}px`; c.style.cssText = `margin:${r.top - top}px 0 0;height:${r.height}px`; e.append(c); return e;
+};
+/** 換一天：往後是把今天這張撕下來，往前是把撕掉的那張貼回去。 */
+const tear = (n, turn) => {
+  document.querySelectorAll('.flying').forEach(e => e.remove());
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches, was = still ? null : copyLeaf(); turn(); if ($('.low')) $('.low').scrollTop = 0; if (!was) return;
+  const off = [{ transform: 'none', opacity: 1 }, { transform: 'translate(3px,7px) rotate(2.5deg)', opacity: 1, offset: .28 }, { transform: 'translate(34px,120px) rotate(11deg)', opacity: 1, offset: .76 }, { transform: 'translate(46px,170px) rotate(15deg)', opacity: 0 }], up = n > 0 ? was : copyLeaf(); if (!up) return;
+  if (n < 0) { const h = Math.max(...[was, up].map(e => parseFloat(e.style.height))); was.style.height = h + 'px'; was.firstChild.style.height = h + 13 + 'px'; document.body.append(was); was.animate([{ opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 420, fill: 'both' }); } document.body.append(up);
+  up.animate(n > 0 ? off : [...off].reverse().map(k => k.offset ? { ...k, offset: 1 - k.offset } : k), { duration: n > 0 ? 520 : 420, easing: n > 0 ? 'ease-in' : 'ease-out', fill: 'both' }).onfinish = () => { was.remove(); up.remove(); };
+};
 // ---- 手機版面：一天一格，栗子在第八格 ----
 let greeted = false; // 每次打開 App，栗子先說一句今天的事，之後點牠才說
 const phone = () => {
@@ -388,7 +402,7 @@ const ACT = {
   side: () => { cfg.side = !cfg.side; saveCfg(); paint(); }, step: b => { slide = +b.dataset.n; if (cfg.view === 'day') sel = C.step('day', date, 1, slide); go(C.step(cfg.view, date, cfg.weeks, +b.dataset.n)); }, mini: b => go(C.monthAdd(date.slice(0, 8) + '01', +b.dataset.n)),
   today: () => { toNow = true; sel = today(); go(sel); }, view: b => { if (small()) { const s = C.span(cfg.view, date, cfg.weeks, cfg.first), t = today(); date = cfg.view === 'month' && date.slice(0, 7) !== t.slice(0, 7) ? date.slice(0, 8) + '01' : t >= s.first && t < C.plus(s.first, s.n) ? t : date; if (b.dataset.v === 'day') sel = date; } else if (b.dataset.v !== cfg.view && !(cfg.view === 'month' && sel.slice(0, 7) !== date.slice(0, 7))) date = sel; go(date, b.dataset.v); },
   go: b => { sel = b.dataset.d; go(sel); }, tab: b => { if (b.dataset.t === 'day' && cfg.tab === 'day') { sel = today(); setDay(sel); } cfg.tab = b.dataset.t; saveCfg(); paint(); pull(); },
-  leaf: b => { setDay(C.plus(sel, +b.dataset.n)); paint(); pull(); }, pick: b => { shut(); if (small()) { sel = b.dataset.d; openSheet(leafView, { live: 1 }); return pull(); } setDay(b.dataset.d); if (cfg.side) { cfg.tab = 'day'; saveCfg(); } paint(); pull(); },
+  leaf: b => { const n = +b.dataset.n, turn = () => { setDay(C.plus(sel, n)); paint(); }; if (small()) turn(); else tear(n, turn); pull(); }, pick: b => { shut(); if (small()) { sel = b.dataset.d; openSheet(leafView, { live: 1 }); return pull(); } setDay(b.dataset.d); if (cfg.side) { cfg.tab = 'day'; saveCfg(); } paint(); pull(); },
   menu: () => openSheet(menuView, { live: 1 }), rest: b => { if (small()) return ACT.pick(b); setDay(b.dataset.d); cfg.side = true; cfg.tab = 'day'; saveCfg(); paint(); }, newday: b => { const f = blank(b.dataset.d); f.a = true; f.e = f.s; edit(f); },
   allow: () => N.askPerm(),
   again: async () => { lost = false; if (Ph) { N.sync(); if (sheet?.live) close(); } await pump(); await pull(true); if (!lost) toast(Ph ? '請手機和 Google 同步了，有新的會自己出現。' : '和 Google 一樣了。', null, 2500); }, find: () => { Q = { q: '', l: null, t: 0 }; openSheet(findView); res(); $('#q').focus(); },

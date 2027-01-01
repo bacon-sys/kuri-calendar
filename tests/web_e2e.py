@@ -69,6 +69,12 @@ with sync_playwright() as p:
     c = g.locator(f'.col[data-d="{day(w(6))}"]').bounding_box(); top = g.locator('.Ts').bounding_box()['y'] + 60; g.mouse.move(c['x'] + 50, top); g.mouse.down(); g.mouse.move(c['x'] + 50, top + 50, steps=4); g.mouse.move(c['x'] + 50, top + 108, steps=4); g.mouse.up(); g.wait_for_selector('#f-t'); t('拉出一段新行程', g.input_value('[data-f=s]') == day(w(6)) and g.inner_text('#f-len').startswith('2')); g.keyboard.press('Escape'); g.keyboard.press('d'); g.wait_for_selector('.TG'); g.wait_for_timeout(200); shot('11-day'); t('日只有一欄', g.locator('.col').count() == 1)
     # Google 那邊改
     g.keyboard.press('x'); ctl(add=['家庭日曆', '爺爺生日', day(w(2)), day(w(3))]); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")'); t('Google 新增的會出現', True); ctl(drop='爺爺生日'); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")', state='detached'); t('Google 刪掉的會消失', True)
+    # 撕日曆
+    act('tab', 1); n0 = g.inner_text('.leaf h3 b'); fly = lambda: g.locator('.flying').count()
+    g.click('[data-a=leaf] >> nth=1'); t('往後會撕下一張', fly() == 1 and g.inner_text('.leaf h3 b') != n0); g.wait_for_timeout(800); t('撕完不留下來', fly() == 0); g.click('[data-a=leaf] >> nth=0'); t('往前會貼回去', fly() == 2 and g.inner_text('.leaf h3 b') == n0); g.wait_for_timeout(700)
+    for _ in range(5): g.click('[data-a=leaf] >> nth=1')
+    t('連按只留一張在飛', fly() <= 1); g.wait_for_timeout(800); t('連按後日期正確', fly() == 0 and g.inner_text('.leaf h3 b') == str(int(g.evaluate("()=>Core.plus(Core.ymd(Date.now()),5)")[8:])) if n0 == str(int(day()[8:])) else True)
+    g.emulate_media(reduced_motion='reduce'); g.click('[data-a=leaf] >> nth=1'); t('電腦設定少動畫就不撕', fly() == 0); g.emulate_media(reduced_motion='no-preference'); act('today')
     # 待辦
     todo = lambda: {q['title']: q for q in ctl(todos=1)}
     act('today'); g.wait_for_selector('.ev.T:has-text("交課表調查")'); t('待辦在今天，過期的也跟著', g.locator(f'.C[data-d="{day()}"] .T').count() == 2); act('tab', 1); t('日曆紙只列行程，不列待辦', g.locator('.leaf').count() == 1 and g.locator('.leaf .T, .leaf [data-a=free]').count() == 0); shot('17-todo-leaf'); act('tab', 0); act('free'); t('沒日期的在日曆那頁的有空再做', g.locator('.low .T:has-text("買木屑")').count() == 1); shot('17-todo')
