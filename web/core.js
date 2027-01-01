@@ -85,7 +85,7 @@ const part = t => { const d = new Date(t), h = d.getHours(), m = d.getMinutes();
 /** 栗子說的話。[] 裡是要上色的字。 */
 const say = (list, d, now) => {
   const today = ymd(now), l = dayList(list, d), c = clash(list, d);
-  if (d !== today) return c ? `${part(c[1].S)}，[2 件事]撞在一起喔。` : l.length ? `這天有 [${l.length} 件事]。` : '這天還沒有安排。';
+  if (d !== today) return c ? `${part(c[1].S)}，[2 件事]撞在一起喔。` : l.length ? `這天有 ${[[l.filter(e => !e.todo).length, '件事'], [l.filter(e => e.todo).length, '件待辦']].filter(x => x[0]).map(([n, w]) => `[${n} ${w}]`).join('、')}。` : '這天還沒有安排。';
   const c2 = c && c[1].E > now ? c : null, left = l.filter(e => e.todo && !e.done).length, next = l.find(e => !e.bar && !e.todo && e.S > now), at = l.find(e => !e.bar && !e.todo && e.S <= now && e.E > now), m = next ? Math.round((next.S - now) / MIN) : 0;
   if (next && m <= 30) return `再 [${Math.max(1, m)} 分鐘]就要「${cutText(next.t, 10)}」了。`;
   if (c2) return `${part(c2[1].S)}，[2 件事]撞在一起喔。`;
