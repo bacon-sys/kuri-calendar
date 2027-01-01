@@ -1,0 +1,393 @@
+// 栗子行事曆的畫面
+(() => {
+const C = Core, $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)], now = () => Date.now();
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei', WD = C.WD;
+const P = { l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14', find: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M15.500 15.500L21 21', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4M8 15a2 2 0 1 0 0 4a2 2 0 0 0 0-4', ok: 'M5 13l4 4L19 7', again: 'M20 11a8 8 0 1 0-2 6.500M20 5v6h-6', pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', bin: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6L6 18', pin: 'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21M12 7.500a2 2 0 1 0 0 4a2 2 0 0 0 0-4', text: 'M5 7h14M5 12h14M5 17h9', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', loop: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1', book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16', who: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6', cam: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', side: 'M4 5h16v14H4zM10 5v14', dots: 'M6 12h.01M12 12h.01M18 12h.01', out: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5' };
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const rb = (a, n, label, more = '') => `<button class="round" data-a="${a}" aria-label="${label}" title="${label}" ${more}>${ic(n)}</button>`;
+
+// ---- 存在這台的設定和上次的內容 ----
+const KEY = 'kuri-cal', DATA = 'kuri-cal-data';
+const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const cfg = load(KEY, { url: '', key: '', view: 'month', weeks: 3, first: 0, theme: 'auto', tab: 'cal', off: null, side: innerWidth > 900, len: 60, last: '' });
+const db = load(DATA, { cals: [], prefs: {}, ev: [], got: {}, box: [], seen: 0 });
+db.ev = db.ev.map(C.ready); db.got = {}; if (innerWidth <= 900) cfg.side = false;
+const saveCfg = () => keep(KEY, cfg);
+let dataT = 0; const saveData = (hard = false) => { clearTimeout(dataT); const f = () => { const a = now() - 45 * C.DAY, z = now() + 120 * C.DAY, o = { ...db, got: {}, ev: db.ev.filter(e => e.E > a && e.S < z).map(C.strip) }; if (!keep(DATA, o)) keep(DATA, { ...o, ev: o.ev.map(({ d, ...e }) => e) }); }; if (hard) f(); else dataT = setTimeout(f, 400); };
+
+let date = C.ymd(now()), sel = date, pop = null, sheet = null, busy = 0, lost = false, sub = '', mood = null, ver = 0, slide = 0;
+const found = new Map();
+const today = () => C.ymd(now());
+
+// ---- 連線 ----
+class Net extends Error {}
+const call = async q => {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 70000); let r;
+  try { const a = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ k: cfg.key, z: ZONE, ...q }), credentials: 'omit', signal: stop.signal }); r = await a.json(); }
+  catch { throw new Net('連不上 Google'); } finally { clearTimeout(t); }
+  if (!r.ok && r.error === 'key') { sub = '密碼不對，或這台的密碼已經停用了。'; lost = false; hello(); throw new Error('key'); }
+  if (!r.ok) throw new Error(r.error || '不明的錯誤');
+  return r;
+};
+const human = m => /writer access|forbidden|403/i.test(m) ? '這本日曆你只能看，不能改' : /not found|404|deleted|410/i.test(m) ? 'Google 那邊已經沒有這個行程了' : /quota|rate|too many times/i.test(m) ? 'Google 說問得太頻繁了，等一下再試' : /lock|timeout/i.test(m) ? 'Google 忙線中，等一下再試' : /range is empty/i.test(m) ? '結束時間要比開始晚' : m;
+
+// ---- 行程 ----
+let memo = null; const dirty = () => { memo = null; };
+const offs = () => new Set(cfg.off || []);
+const every = () => memo ??= C.layer(db.ev, db.box);
+const shown = () => { const o = offs(); return every().filter(e => !o.has(e.c)); };
+const byKey = k => every().find(e => e.key === k) || found.get(k);
+const calOf = id => db.cals.find(c => c.id === id);
+let inks = {}; const tints = () => { inks = C.tint(db.cals, db.prefs.ink || {}); };
+const night = () => document.documentElement.dataset.tod === 'night';
+const inkOf = n => C.INK[n]?.[night() ? 2 : 1] || C.INK.slate[1];
+const ink = e => `--k:${inkOf(e.k ? C.OWN[e.k] : inks[e.c])}`;
+const shared = c => { const a = db.prefs.ask?.[c.id]; return a === undefined ? /全.{0,8}校|行事|共用/.test(c.n) : !!a; };
+const canEdit = e => !!calOf(e.c)?.w && !['birthday', 'fromGmail', 'workingLocation'].includes(e.x);
+const nameOf = e => e.t || '沒有標題';
+const no = e => e.g?.some(g => g.me && g.s === 'declined');
+
+const range = (ms0) => { const a = ms0[0] + '-01', z = C.monthAdd(ms0.at(-1) + '-01', 1); return [C.ms(a), C.ms(z)]; };
+const wanted = () => { const s = C.span(cfg.view, date, cfg.weeks, cfg.first), l = C.months(s.first, s.n); return [...new Set([...l, sel.slice(0, 7), today().slice(0, 7)])].sort(); };
+const runs = l => { const o = []; for (const m of l) { const p = o.at(-1); if (p && C.monthAdd(p.at(-1) + '-01', 1).slice(0, 7) === m) p.push(m); else o.push([m]); } return o; };
+const grab = async list => {
+  const v = ver, [a, z] = range(list), skip = cfg.off || [], r = await call({ a: 'pull', from: new Date(a).toISOString(), to: new Date(z).toISOString(), skip });
+  if (v !== ver) return grab(list); // 抓的途中剛好改了東西，重抓才不會蓋回舊的
+  db.cals = r.cals; db.prefs = r.prefs || {}; if (cfg.off === null) { cfg.off = r.cals.filter(c => !c.on).map(c => c.id); saveCfg(); }
+  const ids = new Set(r.cals.map(c => c.id)); db.ev = C.merge(db.ev, r.events.map(C.ready), a, z, new Set([...skip, ...Object.keys(r.bad)])).filter(e => ids.has(e.c));
+  for (const m of list) db.got[m] = now(); db.seen = now(); lost = false; tints(); dirty(); saveData();
+  if (Object.keys(r.bad).length) toast(`「${Object.keys(r.bad).map(i => calOf(i)?.n || '').join('、')}」這次沒讀到，先顯示上次的。`);
+};
+let pulling = null;
+const pull = (force = false) => pulling ??= (async () => {
+  const need = wanted().filter(m => force || now() - (db.got[m] || 0) > 4 * C.MIN); if (!need.length || !cfg.key) return;
+  busy++; mark();
+  try { for (const l of runs(need)) await grab(l); paint(); }
+  catch (x) { if (x instanceof Net) { lost = true; paint(); } else if (x.message !== 'key') { toast('讀取沒成功：' + human(x.message)); } return; }
+  finally { busy--; mark(); }
+  setTimeout(async () => { try { for (const d of [1, -1]) { const m = C.monthAdd((d > 0 ? wanted().at(-1) : wanted()[0]) + '-01', d).slice(0, 7); if (!db.got[m]) { await grab([m]); } } } catch { /* 先不管，翻到再抓 */ } }, 600);
+})().finally(() => { pulling = null; if (!lost && cfg.key && wanted().some(m => !db.got[m])) pull(); });
+const mark = () => { const b = $('[data-a=again]'); if (b) b.classList.toggle('spin', busy > 0 || db.box.length > 0); };
+
+// ---- 送出改動：先畫出來，再依序送 ----
+const send = (q, ev, more = {}) => { const op = { id: C.newId().slice(4, 20), q, ev, ...more }; db.box.push(op); dirty(); saveData(true); paint(); pump(); return op; };
+let pumping = false, retry = 0;
+const pump = async () => {
+  if (pumping || !db.box.length || !cfg.key) return; pumping = true; clearTimeout(retry); mark();
+  while (db.box.length) {
+    const op = db.box[0], q = op.q; let r;
+    try { r = await call({ ...q, o: op.id }); }
+    catch (x) {
+      if (x instanceof Net) { lost = true; retry = setTimeout(pump, 20000); paint(); break; }
+      if (x.message === 'key') break;
+      db.box.shift(); dirty(); saveData(true); paint();
+      toast(`「${C.cutText(op.name, 12)}」沒有存進去：${human(x.message)}`, op.form ? ['重新打開', () => edit(op.form)] : null, 12000); continue;
+    }
+    ver++; lost = false;
+    if (q.a === 'del') { db.ev = db.ev.filter(e => !C.hit(op, e)); if (r.undo) toast(`刪掉了「${C.cutText(op.name, 12)}」`, ['復原', () => send({ a: 'back', ...r.undo }, null, { name: op.name })]); }
+    else if (r.ev && !q.v?.rr?.length && (!q.r || q.scope === 'one')) { const e = C.ready(r.ev); db.ev = [...db.ev.filter(x => !(x.id === e.id && (x.c === e.c || x.c === q.c))), e]; }
+    else { const l = new Set(Object.keys(db.got)); db.got = {}; try { for (const g of runs([...new Set([...wanted(), ...[...l].filter(m => wanted().includes(m))])].sort())) await grab(g); } catch { /* 等下一次更新 */ } }
+    db.box.shift(); dirty(); saveData(true); if (op.done) op.done(); paint();
+  }
+  pumping = false; mark();
+};
+
+// ---- 栗子 ----
+const LINES = [[6, '伸個懶腰，[繼續加油]。'], [9, '哈——欠。'], [1, '肚子借你[摸一下]。'], [8, '我在這裡[看著]，不會漏掉的。'], [0, '要記什麼嗎？按 [N] 就可以新增。'], [6, '等一下一起[吃瓜子]好嗎？'], [0, '拖著行程就能[換日期]喔。']];
+const nap = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
+const pet = (k, st = '') => `<div class="pet" data-a="poke" style="width:${250 * k}px;height:${262 * k}px;${st}" title="栗子"><canvas data-s="${k}"></canvas></div>`;
+const talk = t => esc(t).replace(/\[(.+?)\]/g, '<em>$1</em>');
+const pets = () => { for (const c of $$('.pet canvas')) { Kuri.draw(c, c.dataset.p ? JSON.parse(c.dataset.p) : mood ? { seeds: 0, pose: mood.pose } : nap() ? { seeds: 0, pose: 0, asleep: true } : { seeds: 0, pose: 0 }); c.style.transform = `scale(${c.dataset.s})`; } };
+const kuri = () => { const big = cfg.tab === 'cal' && innerHeight > 840, t = mood ? mood.t : C.say(shown(), cfg.tab === 'day' ? sel : today(), now()); return big ? `<div class="kuri big"><p class="say">${talk(t)}</p>${pet(.58)}</div>` : `<div class="kuri">${pet(.35)}<p class="say">${talk(t)}</p></div>`; };
+
+// ---- 左頁 ----
+const left = () => {
+  const s = C.span(cfg.view, date, cfg.weeks, cfg.first), z = C.plus(s.first, s.n - 1), m = C.span('month', date, 0, cfg.first), heads = Array.from({ length: 7 }, (_, i) => WD[(i + cfg.first) % 7]);
+  const mini = `<div class="mini">${heads.map(h => `<span>${h}</span>`).join('')}${Array.from({ length: 42 }, (_, i) => { const d = C.plus(m.first, i); return `<button data-a="go" data-d="${d}" class="${d === today() ? 't' : ''} ${cfg.view !== 'month' && d >= s.first && d <= z ? 'in' : ''} ${d === sel && d !== today() ? 'sel' : ''} ${d.slice(0, 7) !== date.slice(0, 7) ? 'o' : ''}" aria-label="${C.full(d)}">${C.num(d)}</button>`; }).join('')}</div>`;
+  const tab = `<div class="tab"><button data-a="tab" data-t="cal" aria-pressed="${cfg.tab === 'cal'}">日曆</button><button data-a="tab" data-t="day" aria-pressed="${cfg.tab === 'day'}">${sel === today() ? '今天' : C.md(sel)}</button></div>`;
+  return `<aside class="L"><div class="Lh"><h2>${C.mon(date)}月<small>${date.slice(0, 4)}</small></h2>${rb('mini', 'l', '上個月', 'data-n="-1"')}${rb('mini', 'r', '下個月', 'data-n="1"')}</div>${mini}${tab}<div class="low">${cfg.tab === 'day' ? leaf() : cals()}</div>${kuri()}</aside>`;
+};
+const cals = () => { const o = offs(); return db.cals.map(c => `<div class="cal" style="--k:${inkOf(inks[c.id])}"><button role="checkbox" aria-checked="${!o.has(c.id)}" data-a="cal" data-c="${esc(c.id)}"><i>${ic('ok')}</i><span title="${esc(c.n)}">${esc(c.n)}</span></button>${rb('calset', 'dots', c.n + '的設定', `data-c="${esc(c.id)}"`)}</div>`).join('') || '<p class="soft">正在讀取日曆…</p>'; };
+const leaf = () => {
+  const l = C.dayList(shown(), sel);
+  return `<section class="leaf"><h3>${C.num(sel)}<small>${C.mon(sel)} 月<br>星期${WD[C.wday(sel)]}</small>${rb('leaf', 'l', '前一天', 'data-n="-1"')}${rb('leaf', 'r', '後一天', 'data-n="1"')}</h3>${l.map(e => `<button class="q ${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}"><s>${e.bar ? '整天' : C.hm(e.S)}</s><span><b>${esc(nameOf(e))}</b>${e.bar ? e.ds !== e.de ? `<small>${C.md(e.ds)} 到 ${C.md(e.de)}</small>` : '' : `<small>到 ${C.hm(e.E)}${e.l ? '・' + esc(e.l) : ''}</small>`}</span></button>`).join('') || '<p class="soft" style="padding:8px 0 12px;border-top:1.5px solid var(--line)">沒有行程</p>'}${db.cals.some(c => c.w) ? `<button class="plus" data-a="new" data-d="${sel}">${ic('plus')}這天新增</button>` : ''}</section>`;
+};
+
+// ---- 右頁 ----
+const NUM = '〇一二三四五六';
+const top = () => `<header class="bar">${rb('side', 'side', cfg.side ? '收起左頁' : '打開左頁')}<h1>${C.title(cfg.view, date, cfg.weeks, cfg.first)}</h1><span class="row" style="gap:0">${rb('step', 'l', '往前', 'data-n="-1"')}${rb('step', 'r', '往後', 'data-n="1"')}</span><button class="ghost" data-a="today">今天</button><span class="grow"></span><div class="seg">${[['day', '日'], ['week', '週'], ['weeks', NUM[cfg.weeks] + '週'], ['month', '月']].map(([v, n]) => `<button data-a="view" data-v="${v}" aria-pressed="${cfg.view === v}">${n}</button>`).join('')}</div><span class="tools">${rb('again', 'again', '和 Google 同步')}${rb('find', 'find', '搜尋')}${rb('set', 'gear', '設定')}</span><button class="btn" data-a="new">${ic('plus')}新增</button></header>${lost ? `<div class="note"><span>現在連不上 Google，先看上次的內容。${db.box.length ? `有 ${db.box.length} 個改動等著送出。` : ''}</span><button class="ghost" data-a="again">再試一次</button></div>` : ''}`;
+const ev = e => `<div class="ev ${e.wait ? 'wait' : ''} ${no(e) ? 'no' : ''}" style="${ink(e)}" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${C.hm(e.S)}–${C.hm(e.E)} ${esc(nameOf(e))}"><i></i><s>${C.hm(e.S)}</s><span>${esc(nameOf(e))}</span></div>`;
+const cls = d => `${C.wday(d) % 6 === 0 ? 'we' : ''} ${d === today() ? 'now' : ''} ${d === sel && (d !== today() || cfg.tab === 'day') && cfg.side ? 'sel' : ''}`;
+const grid = box => {
+  const s = C.span(cfg.view, date, cfg.weeks, cfg.first), rows = s.n / 7, small = innerWidth <= 900, head = small ? 27 : 33, h = (box.clientHeight - (small ? 26 : 30)) / rows, room = h - head - 1, low = small ? 17 : 22, max = Math.max(1, Math.floor(room / low)), lh = Math.max(low, Math.min(small ? 20 : 25, Math.floor(room / max))), list = shown(); let o = '';
+  for (let r = 0; r < rows; r++) {
+    const a = C.plus(s.first, r * 7), w = C.week(a, list);
+    const f = Array.from({ length: 7 }, (_, i) => C.fit(w, i, max));
+    o += `<div class="W">${f.map((x, i) => { const d = C.plus(a, i), dep = Math.min(w.depth(i), x.lanes); return `<div class="C ${cls(d)} ${cfg.view === 'month' && d.slice(0, 7) !== date.slice(0, 7) ? 'out' : ''}" data-a="pick" data-d="${d}"><div class="n"><b>${C.num(d) === 1 || (r === 0 && i === 0 && cfg.view !== 'month') ? C.md(d) : C.num(d)}</b><button data-a="new" data-d="${d}" aria-label="${C.full(d)}新增行程" tabindex="-1">${ic('plus')}</button></div><div style="height:${dep * lh}px"></div>${w.days[i].slice(0, x.show).map(ev).join('')}${x.more ? `<button class="more" data-a="rest" data-d="${d}">${small ? '+' + x.more : `還有 ${x.more} 件`}</button>` : ''}</div>`; }).join('')}`
+      + w.bars.map(b => { // 某一天放不下這一層，就在那裡斷開
+        const out = []; let from = -1; for (let i = b.a; i <= b.z + 1; i++) { const ok = i <= b.z && b.l < f[i].lanes; if (ok && from < 0) from = i; if (!ok && from >= 0) { out.push([from, i - 1]); from = -1; } }
+        return out.map(([p, q]) => `<div class="B ${b.pre && p === b.a ? 'pre' : ''} ${b.post && q === b.z ? 'post' : ''} ${b.e.wait ? 'wait' : ''}" style="${ink(b.e)};left:calc(${p}*100%/7 + ${b.pre && p === b.a ? 0 : 4}px);width:calc(${q - p + 1}*100%/7 - ${(b.pre && p === b.a ? 0 : 4) + (b.post && q === b.z ? 0 : 4)}px);top:${head + b.l * lh}px" role="button" tabindex="0" data-a="open" data-k="${esc(b.e.key)}" title="${esc(nameOf(b.e))}">${b.e.a ? '' : C.hm(b.e.S) + ' '}${esc(nameOf(b.e))}</div>`).join('');
+      }).join('') + '</div>';
+  }
+  box.style.setProperty('--lh', lh + 'px');
+  box.innerHTML = `<div class="dow">${Array.from({ length: 7 }, (_, i) => `<span>${small ? '' : '星期'}${WD[(i + cfg.first) % 7]}</span>`).join('')}</div>${o}`;
+};
+const HH = 54;
+const times = (box, y) => {
+  const s = C.span(cfg.view, date, 1, cfg.first), days = Array.from({ length: s.n }, (_, i) => C.plus(s.first, i)), list = shown(), w = C.week(s.first, list, s.n), depth = Math.max(0, ...days.map((_, i) => w.depth(i))), lh = 26;
+  const blocks = d => { const a = C.ms(d), z = a + C.DAY; return C.columns(list.filter(e => !e.bar && e.ds <= d && e.de >= d).map(e => ({ ...e, S: Math.max(e.S, a), E: Math.min(e.E, z), S0: e.S, E0: e.E }))).map(({ e, col, n }) => { const t = (e.S - a) / C.HOUR * HH, h = Math.max(20, (e.E - e.S) / C.HOUR * HH - 2), one = h < 42; return `<div class="blk ${h < 24 ? 'tiny' : ''} ${one ? 'one' : ''} ${e.wait ? 'wait' : ''} ${no(e) ? 'no' : ''}" style="${ink(e)};top:${t}px;height:${h}px;left:calc(${col}*(100% - 8px)/${n} + 2px);width:calc((100% - 8px)/${n} - 2px)" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${C.hm(e.S0)}–${C.hm(e.E0)} ${esc(nameOf(e))}"><b>${esc(nameOf(e))}</b>${one ? '' : `<small>${n > 1 ? C.hm(e.S0) : `${C.hm(e.S0)} – ${C.hm(e.E0)}`}${e.l && n === 1 && h > 62 ? '・' + esc(e.l) : ''}</small>`}${canEdit(e) ? '<u></u>' : ''}</div>`; }).join(''); };
+  const t = now(), nl = `<div class="nowline" style="top:${(t - C.ms(today())) / C.HOUR * HH}px">${pet(.2)}</div>`;
+  box.style.cssText = `--n:${s.n};--hh:${HH}px;--lh:${lh}px`;
+  box.innerHTML = `<div class="Th"><span></span>${days.map(d => `<button class="${cls(d)}" data-a="pick" data-d="${d}">星期${WD[C.wday(d)]}<b>${C.num(d)}</b></button>`).join('')}</div><div class="Ta" style="height:${depth * lh + 7}px"><small>整天</small>${days.map(d => `<div data-a="newday" data-d="${d}"></div>`).join('')}${w.bars.map(b => `<div class="B ${b.pre ? 'pre' : ''} ${b.post ? 'post' : ''} ${b.e.wait ? 'wait' : ''}" style="${ink(b.e)};border-left:0;left:calc(58px + ${b.a}*(100% - 58px)/${s.n} + 4px);width:calc(${b.z - b.a + 1}*(100% - 58px)/${s.n} - 8px);top:${3 + b.l * lh}px" role="button" tabindex="0" data-a="open" data-k="${esc(b.e.key)}">${esc(nameOf(b.e))}</div>`).join('')}</div><div class="Ts"><div class="Tb"><div class="hours">${Array.from({ length: 23 }, (_, i) => `<span style="top:${(i + 1) * HH}px">${i + 1}:00</span>`).join('')}</div>${days.map(d => `<div class="col ${cls(d)}" data-d="${d}">${blocks(d)}${d === today() ? nl : ''}</div>`).join('')}</div></div>`;
+  const q = $('.Ts', box); box.style.setProperty('--sb', q.offsetWidth - q.clientWidth + 'px'); if (y >= 0) q.scrollTop = y; else { const f = Math.min(...list.filter(e => !e.bar && e.ds >= days[0] && e.ds <= days.at(-1)).map(e => (e.S - C.ms(e.ds)) / C.HOUR), 8); q.scrollTop = Math.max(0, f - .4) * HH; }
+};
+
+const theme = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60, n = cfg.theme === 'night' || (cfg.theme === 'auto' && (h >= 18.5 || h < 6)); document.documentElement.dataset.tod = n ? 'night' : 'day'; $('meta[name=theme-color]').content = n ? '#2B3149' : '#C79A63'; };
+let drag = null;
+const paint = () => {
+  if (!cfg.key || drag || $('.hello')) return; theme();
+  const y = $('.Ts')?.scrollTop ?? -1, same = $('.Ts')?.dataset.v === cfg.view, low = $('.low')?.scrollTop || 0, f = document.activeElement?.dataset?.k;
+  const time = cfg.view === 'day' || cfg.view === 'week';
+  $('#view').innerHTML = `<div class="book ${cfg.side ? '' : 'solo'}">${cfg.side ? left() + `<div class="ring">${'<i></i>'.repeat(Math.max(6, Math.round(innerHeight / 66)))}</div>` : ''}<main class="R">${top()}<div class="${time ? 'TG' : 'G'}"></div></main></div>`;
+  const g = $(time ? '.TG' : '.G'); if (time) { times(g, same ? y : -1); $('.Ts').dataset.v = cfg.view; } else grid(g);
+  if ($('.low')) $('.low').scrollTop = low; if (f && !sheet) $(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+  pets(); mark();
+};
+const go = (d, v) => { date = d; if (v) cfg.view = v; saveCfg(); shut(); paint(); pull(); };
+
+// ---- 小卡 ----
+const shut = () => { if (!pop) return; pop = null; $('#pop').hidden = true; };
+const when = e => e.a ? e.ds === e.de ? C.full(e.ds) + '　整天' : `${C.full(e.ds)} 到 ${C.full(e.de)}` : e.ds === C.ymd(e.E) || (!e.over && !e.bar) ? `${C.full(e.ds)}　${C.hm(e.S)} – ${C.hm(e.E)}` : `${C.full(e.ds)} ${C.hm(e.S)} 到 ${C.full(C.ymd(e.E))} ${C.hm(e.E)}`;
+const links = t => esc(t).replace(/https?:\/\/[^\s<>"'）」，。、]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.length > 46 ? u.slice(0, 44) + '…' : u}</a>`);
+const openPop = (key, at) => {
+  const e = byKey(key); if (!e) return; pop = key; const c = calOf(e.c), w = canEdit(e), me = e.g?.find(g => g.me), box = $('#pop');
+  const place = e.l && (/^https?:/.test(e.l) ? links(e.l) : `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.l)}" target="_blank" rel="noopener noreferrer">${esc(e.l)}</a>`), d = C.words(e.d);
+  const bell = e.m ? e.m.length ? e.m.map(n => C.remind(n, e.a)).join('、') : '' : !e.a && c?.m.length ? c.m.map(n => C.remind(n)).join('、') : '';
+  const ln = (i, h) => h ? `<div class="ln">${ic(i)}<p>${h}</p></div>` : '';
+  box.innerHTML = `<div class="top">${w ? rb('edit', 'pen', '修改') + rb('del', 'bin', '刪除') : ''}${e.h ? `<a class="round" href="${esc(/^https:\/\/www\.google\.com\/calendar\//.test(e.h) ? e.h : 'https://calendar.google.com/')}" target="_blank" rel="noopener noreferrer" title="在 Google 日曆打開" aria-label="在 Google 日曆打開">${ic('out')}</a>` : ''}${rb('shut', 'x', '關閉')}</div><h2 style="${ink(e)}"><i></i>${esc(nameOf(e))}</h2><p class="soft" style="margin:3px 0 0 28px">${when(e)}</p>${ln('loop', e.r ? '<span id="rule">重複的行程</span>' : '')}${ln('pin', place)}${e.u ? ln('cam', `<a href="${esc(/^https:\/\//.test(e.u) ? e.u : '')}" target="_blank" rel="noopener noreferrer">加入視訊會議</a>`) : ''}${d ? `<div class="ln">${ic('text')}<p class="long">${links(d)}</p></div>` : ''}${ln('bell', bell)}${ln('who', e.g ? e.g.map(g => `${esc(g.n)}${{ accepted: '（參加）', declined: '（不參加）', tentative: '（不一定）' }[g.s] || ''}`).join('\n') : '')}${ln('book', esc(c?.n || ''))}${me && !me.o && w ? `<div class="pick" style="margin-top:14px">${[['accepted', '參加'], ['tentative', '不一定'], ['declined', '不參加']].map(([s, n]) => `<button data-a="rsvp" data-s="${s}" aria-pressed="${me.s === s}">${n}</button>`).join('')}</div>` : ''}${e.wait ? '<p class="soft small" style="margin-top:10px">正在存到 Google…</p>' : ''}`;
+  box.hidden = false; box.style.cssText = ''; const r = at?.getBoundingClientRect?.() || { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 }, W = box.offsetWidth, H = box.offsetHeight;
+  box.style.left = Math.max(10, r.right + 10 + W < innerWidth ? r.right + 10 : r.left - W - 10 > 10 ? r.left - W - 10 : Math.min(r.left, innerWidth - W - 10)) + 'px'; box.style.top = Math.max(10, Math.min(r.top - 20, innerHeight - H - 10)) + 'px';
+  if (e.r) rule(e).then(o => { if (pop === key && $('#rule')) $('#rule').textContent = C.ruleText(o, e.ds); }).catch(() => {});
+};
+const rules = new Map(), rule = async e => { const k = e.c + e.r; if (!rules.has(k)) rules.set(k, C.ruleRead((await call({ a: 'get', c: e.c, id: e.r })).rr)); return rules.get(k); };
+
+// ---- 問一句 ----
+let asking = null;
+const ask = (title, text, btns) => new Promise(ok => { asking = ok; const e = $('#shade'); e.hidden = false; e.dataset.ask = 1; const was = sheet; sheet = { ask: 1 }; e.innerHTML = `<div class="sheet slim" role="dialog" aria-modal="true"><div class="top"><h2>${esc(title)}</h2></div><p>${esc(text)}</p><div class="btns ${btns.length > 2 ? 'col' : ''}">${btns.map(([n, v, c]) => `<button class="btn ${c || ''}" data-a="answer" data-v="${v}">${n}</button>`).join('')}</div></div>`; $('.btn:not(.line)', e)?.focus(); void was; });
+/** 改或刪之前該問的：共用日曆、重複的範圍、要不要通知來賓。回傳 null 是取消。 */
+const before = async (e, verb, { onlyAll = false, noOne = false, to } = {}) => {
+  const c = calOf(e.c), team = [c, to && calOf(to)].find(x => x && shared(x)), warn = team ? `「${team.n}」是大家一起用的日曆，改了每個人都會看到。` : ''; let scope = '', n = false;
+  if (e.r) {
+    const o = [...(onlyAll || noOne ? [] : [['只有這一次', 'one']]), ...(onlyAll ? [] : [['這一次和以後的', 'next', 'line']]), ['全部', 'all', 'line'], ['取消', '', 'line']];
+    scope = await ask(`${verb}重複的行程`, `${warn}「${nameOf(e)}」要${verb}哪些？${onlyAll ? '換日曆要整個系列一起換。' : ''}`, o); if (!scope) return null;
+  } else if (team) { if (!await ask(`要${verb}嗎？`, `${warn}要${verb}「${nameOf(e)}」嗎？`, [['取消', '', 'line'], ['確定' + verb, '1', verb === '刪除' ? 'red' : '']])) return null; }
+  if (e.g?.some(g => !g.me)) { const a = await ask('要通知來賓嗎？', `這個行程邀請了 ${e.g.length} 個人。`, [['寄通知給大家', 'y'], ['不通知', 'n', 'line'], ['取消', '', 'line']]); if (!a) return null; n = a === 'y'; }
+  return { scope, n };
+};
+
+// ---- 新增、修改 ----
+const blank = (d = sel, at = null, end = null) => {
+  const t = new Date(), h = d === today() ? Math.min(23, t.getHours() + 1) : 9, S = at ?? C.ms(d) + h * C.HOUR, E = end ?? S + cfg.len * C.MIN, c = calOf(cfg.last)?.w ? cfg.last : (db.cals.find(c => c.p && c.w) || db.cals.find(c => c.w))?.id;
+  return { key: '', t: '', a: false, s: C.ymd(S), st: C.hm0(S), e: C.ymd(E), et: C.hm0(E), rr: null, m: null, c, k: '', l: '', d: '' };
+};
+const from = e => ({ key: e.key, old: C.strip(e), t: e.t, a: !!e.a, s: e.ds, st: e.a ? '09:00' : C.hm0(e.S), e: e.a ? e.de : C.ymd(e.E), et: e.a ? '10:00' : C.hm0(e.E), rr: e.r ? undefined : null, m: e.m ? [...e.m] : null, c: e.c, k: e.k || '', l: e.l || '', d: C.words(e.d) });
+let F = null;
+const edit = f => { shut(); F = f; openSheet(formView); const t = $('#f-t'); if (!f.key) t.focus(); if (f.rr === undefined) { const e = f.old; rule(e).then(r => { if (F !== f) return; f.rr = f.rr0 = r; fresh(); }).catch(() => { if (F === f) { f.rrBad = true; fresh(); } }); } };
+const MINS = [0, 5, 10, 30, 60, 1440, 2880, 10080], DAYM = [240, 960, 2400, 9600];
+const formView = () => {
+  const f = F, c = calOf(f.c), list = [...C.ruleList(f.s)], names = { '': '不重複', WORK: '每個上班日（一到五）' }, hitR = f.rr === undefined ? null : list.find(([k, r]) => k !== 'X' && C.ruleSame(r, f.rr, f.s)), custom = f.rr && (f.cus || !hitR), ms = [...new Set([...(f.a ? DAYM : MINS), ...(f.m || [])])].sort((a, b) => a - b);
+  const own = f.k ? C.OWN[f.k] : '';
+  return `<div class="top"><h2>${f.key ? '修改行程' : '新增行程'}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>
+<input type="text" id="f-t" data-f="t" class="wide name" placeholder="要做什麼？" aria-label="標題" value="${esc(f.t)}" autocomplete="off" maxlength="1000"><div id="hint"></div>
+<div class="f first"><span class="lb">整天</span><button role="switch" aria-checked="${f.a}" data-a="allday" aria-label="整天"><span class="sw"></span></button></div>
+<div class="f"><span class="lb">開始</span><div class="grow"><input type="date" data-f="s" value="${f.s}" aria-label="開始日期" required>${f.a ? '' : `<input type="time" data-f="st" value="${f.st}" aria-label="開始時間" required>`}<span class="soft">星期${WD[C.wday(f.s)]}</span></div></div>
+<div class="f"><span class="lb">結束</span><div class="grow"><input type="date" data-f="e" value="${f.e}" aria-label="結束日期" required>${f.a ? '' : `<input type="time" data-f="et" value="${f.et}" aria-label="結束時間" required>`}<span class="soft" id="f-len">${lenText(f)}</span></div></div>
+<div class="f"><label for="f-rr">重複</label><div class="grow">${f.rr === undefined ? `<span class="soft">${f.rrBad ? '讀不到重複方式，其他欄位照樣可以改' : '正在讀取…'}</span>` : `<select id="f-rr" data-f="rr">${list.map(([k, r]) => `<option value="${k}" ${!custom && hitR?.[0] === k ? 'selected' : ''}>${names[k] ?? C.ruleText(r, f.s)}</option>`).join('')}<option value="X" ${custom ? 'selected' : ''}>${custom && f.rr.odd ? '維持原本的方式' : '自訂…'}</option></select>`}</div></div>${custom && !f.rr.odd ? customView(f) : ''}
+<div class="f up"><span class="lb">提醒</span><div class="grow pick"><button data-a="bell" data-m="auto" aria-pressed="${!f.m}">照日曆預設${!f.a && c?.m.length ? `（${c.m.map(n => C.remind(n)).join('、')}）` : ''}</button><button data-a="bell" data-m="none" aria-pressed="${!!f.m && !f.m.length}">不提醒</button>${ms.map(n => `<button data-a="bell" data-m="${n}" aria-pressed="${!!f.m?.includes(n)}">${C.remind(n, f.a)}</button>`).join('')}</div></div>
+<div class="f"><label for="f-c">日曆</label><div class="grow"><select id="f-c" data-f="c" class="wide">${db.cals.filter(q => q.w).map(q => `<option value="${esc(q.id)}" ${q.id === f.c ? 'selected' : ''}>${esc(q.n)}</option>`).join('')}</select></div></div>
+<div class="f"><span class="lb">顏色</span><div class="inks"><button data-a="own" data-k="" style="--k:${inkOf(inks[f.c])}" aria-pressed="${!f.k}" title="和日曆一樣" aria-label="和日曆一樣">${ic('ok')}</button>${Object.entries(C.PICK).map(([n, k]) => `<button data-a="own" data-k="${k}" style="--k:${inkOf(n)}" aria-pressed="${own === n}" title="${C.INK[n][0]}" aria-label="${C.INK[n][0]}">${ic('ok')}</button>`).join('')}</div></div>
+<div class="f"><label for="f-l">地點</label><div class="grow"><input type="text" id="f-l" data-f="l" class="wide" value="${esc(f.l)}" autocomplete="off"></div></div>
+<div class="f up"><label for="f-d" style="padding-top:9px">備註</label><div class="grow"><textarea id="f-d" data-f="d">${esc(f.d)}</textarea></div></div>
+<p class="err" id="f-err"></p><div class="btns">${f.key ? '<button class="btn red" data-a="del2">刪除</button><span class="grow"></span>' : ''}<button class="btn line" data-a="close">取消</button><button class="btn" data-a="save">儲存</button></div>`;
+};
+const customView = f => { const r = f.rr, d = f.s; return `<div class="f"><span class="lb"></span><div class="grow">每 <input type="number" min="1" max="99" data-f="ri" value="${r.i}" style="width:76px" aria-label="間隔"> <select data-f="rf" aria-label="單位">${[['DAILY', '天'], ['WEEKLY', '週'], ['MONTHLY', '個月'], ['YEARLY', '年']].map(([k, n]) => `<option value="${k}" ${r.f === k ? 'selected' : ''}>${n}</option>`).join('')}</select>${r.f === 'MONTHLY' ? `<select data-f="rm" aria-label="每月哪一天"><option value="d" ${r.by.length ? '' : 'selected'}>${C.num(d)} 日</option><option value="n" ${r.by.length ? 'selected' : ''}>${C.ruleText({ f: 'MONTHLY', i: 1, by: [C.nthCode(d)], n: 0, u: '' }, d).slice(2)}</option></select>` : ''}</div></div>${r.f === 'WEEKLY' ? `<div class="f"><span class="lb"></span><div class="pick day">${C.CODE.map((c, i) => `<button data-a="rday" data-c="${c}" aria-pressed="${(r.by.length ? r.by : [C.CODE[C.wday(d)]]).includes(c)}">${WD[i]}</button>`).join('')}</div></div>` : ''}<div class="f"><span class="lb">到何時</span><div class="grow"><select data-f="ru" aria-label="結束方式"><option value="">一直重複</option><option value="u" ${r.u ? 'selected' : ''}>到某一天</option><option value="n" ${r.n ? 'selected' : ''}>滿幾次</option></select>${r.u ? `<input type="date" data-f="rud" value="${r.u}" aria-label="最後一天">` : ''}${r.n ? `<input type="number" min="1" max="500" data-f="rn" value="${r.n}" style="width:90px" aria-label="次數"> 次` : ''}</div></div>`; };
+const lenText = f => { if (f.a) { const n = C.gap(f.s, f.e) + 1; return n > 1 ? `共 ${n} 天` : ''; } const m = Math.round((C.ms(f.e) - C.ms(f.s)) / C.MIN) + mins(f.et) - mins(f.st); return m <= 0 ? '' : m < 60 ? `${m} 分鐘` : m < 1440 ? `${+(m / 60).toFixed(2)} 小時` : ''; };
+const mins = t => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+const fresh = () => { if (!F || !$('.sheet')) return; const s = $('.sheet'), y = s.scrollTop, id = document.activeElement?.id || '', fld = document.activeElement?.dataset?.f; s.innerHTML = formView(); s.scrollTop = y; (id && $('#' + id) || fld && $(`[data-f=${fld}]`))?.focus({ preventScroll: true }); hint(); };
+const hint = () => { const h = $('#hint'); if (!h) return; const r = F.key || F.said === F.t ? null : When.read(F.t, now()); F.hint = r; h.innerHTML = r ? `<div class="hint"><span>${r.bare ? '' : C.full(C.ymd(r.at)) + ' '}${r.day ? '' : C.hm(r.at) + (r.end ? ` – ${C.hm(r.end)}` : '')}「${esc(r.t)}」</span><button class="btn" data-a="said">照這樣填</button></div>` : ''; };
+const toEnd = (f, was) => { const d = C.ms(was.e) + mins(was.et) * C.MIN - C.ms(was.s) - mins(was.st) * C.MIN; if (f.a) f.e = C.plus(f.s, Math.max(0, C.gap(was.s, was.e))); else { const E = C.ms(f.s) + mins(f.st) * C.MIN + Math.max(0, d); f.e = C.ymd(E); f.et = C.hm0(E); } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const save = async () => {
+  const f = F, err = t => { $('#f-err').textContent = t; $('#f-err').scrollIntoView({ block: 'nearest' }); };
+  f.t = f.t.trim(); const day = /^\d{4}-\d\d-\d\d$/;
+  if (!day.test(f.s) || !day.test(f.e) || (!f.a && (!f.st || !f.et))) return err('日期或時間還沒填完整。');
+  if (f.a ? f.e < f.s : f.e + f.et <= f.s + f.st) return err('結束要比開始晚。');
+  if (!f.c) return err('目前沒有可以新增的日曆。');
+  if (f.m?.length > 5) return err('Google 最多只能設 5 個提醒。');
+  if (f.rr?.u && f.rr.u < f.s) return err('重複的最後一天要在開始日期之後。');
+  const s = f.a ? f.s : `${f.s}T${f.st}`, e = f.a ? C.plus(f.e, 1) : `${f.e}T${f.et}`, rr = C.ruleMake(f.rr && !f.rr.odd ? f.rr : null, f.a), iso = t => f.a ? t : new Date(t).toISOString();
+  const view = { t: f.t, l: f.l.trim(), d: f.d, k: f.k, a: f.a ? 1 : 0, s: iso(s), e: iso(e), m: f.m || undefined };
+  if (!f.key) {
+    if (shared(calOf(f.c)) && !await ask('要加進去嗎？', `「${calOf(f.c).n}」是大家一起用的日曆，加了每個人都會看到。`, [['取消', '', 'line'], ['確定新增', '1']])) return edit(f);
+    const v = { t: f.t, s, e, ...(f.l.trim() && { l: f.l.trim() }), ...(f.d.trim() && { d: f.d }), ...(f.k && { k: f.k }), ...(f.m && { m: f.m }), ...(rr.length && { rr }) }, id = C.newId();
+    cfg.last = f.c; saveCfg(); close(); sel = f.s; if (offs().has(f.c)) { cfg.off = cfg.off.filter(x => x !== f.c); saveCfg(); }
+    send({ a: 'add', c: f.c, id, v }, { ...view, id, c: f.c }, { name: f.t || '沒有標題', form: f }); toast(`記好了：${C.full(f.s)}${f.a ? '' : ' ' + C.hm(C.ms(f.s) + mins(f.st) * C.MIN)}`); pull(); return;
+  }
+  const o = byKey(f.key) || C.ready(f.old), w = from(C.ready(f.old)), v = {};
+  if (f.t !== f.old.t) v.t = f.t; if (f.l.trim() !== w.l.trim()) v.l = f.l.trim(); if (f.d !== w.d) v.d = f.d; if (f.k !== w.k) v.k = f.k; if (!same(f.m, w.m)) v.m = f.m;
+  if (f.a !== w.a || f.s !== w.s || f.e !== w.e || (!f.a && (f.st !== w.st || f.et !== w.et))) { v.s = s; v.e = e; }
+  const moved = f.c !== f.old.c, newRule = f.rr !== undefined && !f.rr?.odd && !(f.old.r ? C.ruleSame(f.rr, f.rr0, w.s) && C.ruleSame(f.rr, f.rr0, f.s) : !f.rr); if (newRule) v.rr = rr;
+  if (!Object.keys(v).length && !moved) return close();
+  const r = await before(o, '修改', { onlyAll: moved, noOne: newRule, to: moved ? f.c : '' }); if (!r) return edit(f);
+  close(); if (moved && offs().has(f.c)) { cfg.off = cfg.off.filter(x => x !== f.c); saveCfg(); }
+  change(o, v, { ...view, c: f.c }, { ...r, to: moved ? f.c : undefined }, f);
+};
+/** 送出修改。view 是畫面上先顯示的樣子。 */
+const change = (e, v, view, { scope, n, to }, form, done) => {
+  rules.delete(e.c + e.r); const sv = { ...view }; if (!v.s) { delete sv.s; delete sv.e; delete sv.a; } for (const k of ['t', 'l', 'd', 'k', 'm']) if (!(k in v)) delete sv[k];
+  send({ a: 'edit', c: e.c, id: e.id, ...(e.r && { r: e.r, scope }), v, ...(to && { to }), n }, sv, { S: e.S, name: nameOf(e), form, done });
+};
+const remove = async e => { shut(); const r = await before(e, '刪除'); if (!r) { if (F) close(); return; } F = null; close(); send({ a: 'del', c: e.c, id: e.id, ...(e.r && { r: e.r, scope: r.scope }), n: r.n }, null, { S: e.S, name: nameOf(e) }); };
+/** 拖到別的時間。 */
+const shift = async (e, S, E) => {
+  const loc = t => `${C.ymd(t)}T${C.hm0(t)}`, r = await before(e, '修改'); if (!r) { close(); return paint(); } close();
+  const a = e.a, v = a ? { s: S, e: E } : { s: loc(S), e: loc(E) }, view = a ? { s: S, e: E, a: 1 } : { s: new Date(S).toISOString(), e: new Date(E).toISOString(), a: 0 };
+  const back = () => { const q = every().find(x => x.id === e.id && x.c === e.c); if (q) change(q, a ? { s: e.s, e: e.e } : { s: loc(e.S), e: loc(e.E) }, { s: e.s, e: e.e, a: a ? 1 : 0 }, { scope: e.r ? 'one' : '', n: r.n }); };
+  change(e, v, view, r, null); toast(`移到 ${C.full(a ? S : C.ymd(S))}${a ? '' : ' ' + C.hm(S)}`, !e.r || r.scope === 'one' ? ['復原', back] : null);
+};
+
+// ---- 搜尋 ----
+let Q = { q: '', l: null, t: 0 };
+const findView = () => `<div class="top"><h2>搜尋</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><input type="search" id="q" class="wide" placeholder="標題、地點或備註" aria-label="搜尋行程" value="${esc(Q.q)}" autocomplete="off"><div id="res" style="margin-top:12px"></div>`;
+const res = () => { const b = $('#res'); if (!b) return; const q = Q.q.trim().toLowerCase(); if (!q) { b.innerHTML = '<p class="soft">前後一年的行程都找得到。</p>'; return; } const m = new Map(every().filter(e => `${e.t} ${e.l || ''} ${C.words(e.d)}`.toLowerCase().includes(q)).map(e => [e.key, e])); for (const e of Q.l || []) if (!m.has(e.key)) m.set(e.key, e); const t = now(), l = [...m.values()].sort(C.order), a = l.filter(e => e.E >= t), z = l.filter(e => e.E < t).reverse(), row = e => `<button class="res" style="${ink(e)}" data-a="hit" data-k="${esc(e.key)}"><s>${e.ds.slice(0, 4) === today().slice(0, 4) ? '' : e.ds.slice(0, 4) + '/'}${C.md(e.ds)}（${WD[C.wday(e.ds)]}）</s><span>${esc(nameOf(e))}<small>${e.a ? '整天' : C.hm(e.S)}・${esc(calOf(e.c)?.n || '')}${e.l ? '・' + esc(e.l) : ''}</small></span></button>`; for (const e of l) found.set(e.key, e); b.innerHTML = (a.length ? `<h3>接下來</h3>${a.slice(0, 80).map(row).join('')}` : '') + (z.length ? `<h3>過去的</h3>${z.slice(0, 80).map(row).join('')}` : '') + (Q.l === null ? '<p class="soft" style="padding:10px 0">正在 Google 裡找…</p>' : !l.length ? '<p class="soft" style="padding:10px 0">找不到符合的行程。</p>' : ''); };
+const seek = () => { clearTimeout(Q.t); Q.l = null; res(); const q = Q.q.trim(); if (!q) return; Q.t = setTimeout(async () => { try { const r = await call({ a: 'find', q, from: new Date(now() - 366 * C.DAY).toISOString(), to: new Date(now() + 366 * C.DAY).toISOString() }); if (Q.q.trim() === q) { Q.l = r.events.map(C.ready); res(); } } catch { Q.l = []; res(); } }, 500); };
+
+// ---- 設定 ----
+let keys = null, made = '', checks = null;
+const seg = (a, v, l) => `<div class="seg">${l.map(([k, n]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${String(v) === String(k)}">${n}</button>`).join('')}</div>`;
+const ago = t => !t ? '還沒用過' : now() - t < 2 * C.HOUR ? '剛剛用過' : C.gap(C.ymd(t), today()) === 0 ? '今天用過' : `${C.gap(C.ymd(t), today())} 天前用過`;
+const setView = () => `<div class="top"><h2>設定</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><h3>畫面</h3>
+<div class="set"><span>亮度</span>${seg('theme', cfg.theme, [['auto', '自動'], ['day', '白天'], ['night', '夜燈']])}</div><div class="set"><span>多週檢視一次看</span>${seg('weeks', cfg.weeks, [2, 3, 4, 5, 6].map(n => [n, n + ' 週']))}</div><div class="set"><span>一週從哪天開始</span>${seg('first', cfg.first, [[0, '星期日'], [1, '星期一']])}</div><div class="set"><span>新行程預設多長</span>${seg('len', cfg.len, [[30, '30 分'], [60, '1 小時'], [90, '1.5 小時']])}</div>
+<h3>裝置和密碼</h3><p class="soft small">每台裝置用自己的密碼。掉了或換機時，在這裡單獨停用就好。</p>${keys ? keys.l.map(k => `<div class="set"><span>${esc(k.n)}${k.id === keys.me ? '（這一台）' : ''}<br><small class="soft">${C.md(C.ymd(k.at))} 建立・${ago(k.seen)}</small></span>${k.id === keys.me ? '' : `<button class="btn line" data-a="offkey" data-i="${esc(k.id)}">停用</button>`}</div>`).join('') : '<p class="soft" style="padding:10px 0">正在讀取…</p>'}${made ? `<div class="set"><div><p>新密碼只會顯示這一次：</p><p class="code">${esc(made)}</p></div></div>` : '<div class="set"><span>要在另一台裝置使用</span><button class="btn line" data-a="newkey">產生一組密碼</button></div>'}
+<h3>連線</h3><div class="set"><span>${db.seen ? `上次更新 ${C.md(C.ymd(db.seen))} ${C.hm(db.seen)}` : '還沒更新過'}<br><small class="soft">檢查只會用「栗子測試」日曆，做完會清掉</small></span><button class="btn line" data-a="check">檢查連線</button></div>${checks ? `<p style="padding-bottom:8px">${checks === 1 ? '正在檢查，大約要 20 秒…' : typeof checks === 'string' ? `<span class="red">${esc(checks)}</span>` : checks.map(c => `${c[1] ? '✓' : '✗'} ${esc(c[0])}${c[1] ? '' : `<span class="red">（${esc(c[2])}）</span>`}`).join('<br>')}</p>` : ''}<div class="set"><span>這台不再使用<br><small class="soft">清掉這台的網址、密碼和行程，Google 日曆不受影響</small></span><button class="btn red" data-a="forget">登出</button></div>`;
+const calView = () => { const c = calOf(sheet.c); return `<div class="top"><h2>${esc(c.n)}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><div class="inks" style="padding:6px 4px 16px">${Object.entries(C.INK).map(([n, v]) => `<button data-a="ink" data-k="${n}" style="--k:${inkOf(n)}" aria-pressed="${inks[c.id] === n}" title="${v[0]}" aria-label="${v[0]}">${ic('ok')}</button>`).join('')}</div>${c.w ? `<button class="set" role="switch" aria-checked="${shared(c)}" data-a="askcal"><span>改之前先問我<br><small class="soft">適合和別人共用的日曆</small></span><span class="sw"></span></button>` : '<p class="soft">這本日曆只能看，不能改。</p>'}<button class="set" data-a="only"><span>只看這一本</span></button>`; };
+const prefs = async f => { const old = JSON.stringify(db.prefs); f(db.prefs); tints(); paint(); reSheet(); try { await call({ a: 'prefs', prefs: db.prefs }); ver++; saveData(); } catch { db.prefs = JSON.parse(old); tints(); paint(); reSheet(); toast('設定沒有存進去，等一下再試。'); } };
+
+const openSheet = (view, more = {}) => { shut(); sheet = { view, ...more }; const e = $('#shade'); e.hidden = false; delete e.dataset.ask; e.innerHTML = `<div class="sheet ${more.slim ? 'slim' : ''}" role="dialog" aria-modal="true">${view()}</div>`; };
+const reSheet = () => { if (sheet?.view && $('.sheet')) { const s = $('.sheet'), y = s.scrollTop; s.innerHTML = sheet.view(); s.scrollTop = y; } };
+const close = () => { sheet = null; F = null; made = ''; const e = $('#shade'); e.hidden = true; e.innerHTML = ''; if (asking) { const a = asking; asking = null; a(''); } };
+let toastT = 0; const toast = (t, btn, long = 6000) => { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${btn ? `<button>${esc(btn[0])}</button>` : ''}`; if (btn) $('button', e).onclick = () => { e.classList.remove('on'); btn[1](); }; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), btn ? Math.max(long, 8000) : long); };
+
+// ---- 第一次連線 ----
+const hello = () => { close(); shut(); theme(); $('#view').innerHTML = `<form class="hello" novalidate><div class="kuri">${pet(.62)}<p class="say">我是栗子。把你的 <em>Google 日曆</em>交給我，我會好好抄在手帳裡。</p></div>${sub ? `<p class="err">${esc(sub)}</p>` : ''}<label>Apps Script 網址<input type="url" id="h-u" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.url)}" autocomplete="off" spellcheck="false"></label><label>密碼<input type="text" id="h-k" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label>這台叫什麼<input type="text" id="h-n" value="${/Android|iPhone|iPad/.test(navigator.userAgent) ? '我的手機' : '我的電腦'}" maxlength="20"></label><p class="err" id="h-e"></p><div class="btns"><button class="btn" type="submit">連線</button></div><p class="soft small" style="margin-top:14px">網址和密碼只存在這台的瀏覽器裡，行程直接和你的 Google 帳號往來，不會經過別的地方。</p></form>`; pets(); };
+const join = async () => {
+  const u = $('#h-u').value.trim(), k = $('#h-k').value.trim(), n = $('#h-n').value.trim() || '我的裝置', err = t => { $('#h-e').textContent = t; }, b = $('.hello .btn');
+  if (!C.okUrl(u)) return err('網址要是 https://script.google.com/ 開頭、/exec 結尾的那一串。'); if (k.replace(/[^0-9a-z]/gi, '').length !== 16) return err('密碼是 16 個字，請再核對一次。');
+  err(''); b.disabled = true; b.textContent = '連線中…'; const old = [cfg.url, cfg.key]; cfg.url = u; cfg.key = k;
+  try { const r = await call({ a: 'hi', name: n }); db.cals = r.cals; db.prefs = r.prefs || {}; cfg.off ??= r.cals.filter(c => !c.on).map(c => c.id); sub = ''; tints(); saveCfg(); $('#view').innerHTML = ''; paint(); pull(true); pump(); if (!db.prefs.ink) prefs(p => { p.ink = { ...inks }; }); }
+  catch (x) { [cfg.url, cfg.key] = old; if (x.message === 'key') { cfg.key = ''; $('#h-u').value = u; return; } err(x instanceof Net ? '連不上。請確認網路，以及部署時「誰可以存取」選的是「所有人」。' : human(x.message)); b.disabled = false; b.textContent = '連線'; }
+};
+
+// ---- 按鈕 ----
+const setDay = d => { sel = d; const s = C.span(cfg.view, date, cfg.weeks, cfg.first); if (d < s.first || d > C.plus(s.first, s.n - 1)) date = d; else if (cfg.view === 'day') date = d; };
+const ACT = {
+  side: () => { cfg.side = !cfg.side; saveCfg(); paint(); }, step: b => { slide = +b.dataset.n; go(C.step(cfg.view, date, cfg.weeks, +b.dataset.n)); if (cfg.view === 'day') { sel = date; paint(); } }, mini: b => go(C.monthAdd(date.slice(0, 8) + '01', +b.dataset.n)),
+  today: () => { sel = today(); go(sel); }, view: b => { if (b.dataset.v !== cfg.view && !(cfg.view === 'month' && sel.slice(0, 7) !== date.slice(0, 7))) date = sel; go(date, b.dataset.v); },
+  go: b => { sel = b.dataset.d; go(sel); }, tab: b => { if (b.dataset.t === 'day' && cfg.tab === 'day') { sel = today(); setDay(sel); } cfg.tab = b.dataset.t; saveCfg(); paint(); pull(); },
+  leaf: b => { setDay(C.plus(sel, +b.dataset.n)); paint(); pull(); }, pick: b => { shut(); setDay(b.dataset.d); if (cfg.side) { cfg.tab = 'day'; saveCfg(); } paint(); pull(); },
+  rest: b => { setDay(b.dataset.d); cfg.side = true; cfg.tab = 'day'; saveCfg(); paint(); }, newday: b => { const f = blank(b.dataset.d); f.a = true; f.e = f.s; edit(f); },
+  again: async () => { lost = false; await pump(); await pull(true); if (!lost) toast('和 Google 一樣了。', null, 2500); }, find: () => { Q = { q: '', l: null, t: 0 }; openSheet(findView); res(); $('#q').focus(); },
+  new: b => edit(blank(b?.dataset?.d || sel)), open: b => { const e = byKey(b.dataset.k); if (!e) return; if (pop === e.key) return shut(); openPop(e.key, b); },
+  cal: b => { const o = offs(), c = b.dataset.c; if (o.has(c)) { o.delete(c); db.got = {}; } else o.add(c); cfg.off = [...o]; saveCfg(); paint(); pull(); }, calset: b => openSheet(calView, { c: b.dataset.c, slim: true }),
+  only: () => { const c = sheet.c; cfg.off = db.cals.filter(q => q.id !== c).map(q => q.id); db.got = {}; saveCfg(); close(); paint(); pull(); }, ink: b => prefs(p => { p.ink = { ...inks, [sheet.c]: b.dataset.k }; }), askcal: () => { const c = calOf(sheet.c), v = !shared(c); prefs(p => { (p.ask ??= {})[c.id] = v ? 1 : 0; }); },
+  poke: () => { const l = LINES.filter(q => q[1] !== mood?.t), q = l[Math.floor(Math.random() * l.length)]; mood = { pose: q[0], t: q[1] }; clearTimeout(ACT.pt); ACT.pt = setTimeout(() => { mood = null; paint(); }, 7000); if ($('.hello')) pets(); else paint(); },
+  shut, edit: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再改。'); edit(from(e)); }, del: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再刪。'); F = null; remove(e); }, del2: () => { const e = byKey(F.key); if (e) remove(e); else close(); },
+  rsvp: b => { const e = byKey(pop); shut(); send({ a: 'rsvp', c: e.c, id: e.id, s: b.dataset.s }, null, { name: nameOf(e) }); },
+  close: () => close(), answer: b => { const a = asking; asking = null; if (a) { $('#shade').hidden = true; $('#shade').innerHTML = ''; sheet = null; a(b.dataset.v); } }, save,
+  allday: () => { F.a = !F.a; F.m = null; if (F.a && F.e > F.s && F.et === '00:00') F.e = C.plus(F.e, -1); if (!F.a && F.e === F.s && F.et <= F.st) { const E = C.ms(F.s) + mins(F.st) * C.MIN + cfg.len * C.MIN; F.e = C.ymd(E); F.et = C.hm0(E); } fresh(); },
+  bell: b => { const m = b.dataset.m; if (m === 'auto') F.m = null; else if (m === 'none') F.m = []; else { const s = new Set(F.m || []); if (s.has(+m)) s.delete(+m); else s.add(+m); F.m = [...s].sort((a, b) => a - b); } fresh(); }, own: b => { F.k = b.dataset.k; fresh(); },
+  rday: b => { const r = F.rr, c = b.dataset.c, l = new Set(r.by.length ? r.by : [C.CODE[C.wday(F.s)]]); if (l.has(c)) { if (l.size > 1) l.delete(c); } else l.add(c); F.rr = { ...r, by: C.CODE.filter(q => l.has(q)) }; F.cus = true; fresh(); },
+  said: () => { const r = F.hint, was = { ...F }; if (!r) return; F.t = r.t; F.said = r.t; if (!r.bare) F.s = C.ymd(r.at); if (r.day) { F.a = true; F.e = F.s; } else { F.a = false; F.st = C.hm0(r.at); if (r.end) { F.e = C.gap(C.ymd(r.at), C.ymd(r.end)) ? C.plus(F.s, 1) : F.s; F.et = C.hm0(r.end); } else toEnd(F, was.a ? { ...was, e: was.s, st: '09:00', et: C.hm0(C.ms(was.s) + (540 + cfg.len) * C.MIN) } : was); } fresh(); $('#f-t').focus(); },
+  hit: b => { const e = found.get(b.dataset.k); close(); sel = e.ds; cfg.tab = 'day'; go(e.ds); setTimeout(() => openPop(e.key, $(`.R [data-k="${CSS.escape(e.key)}"]`)), 60); },
+  set: async () => { keys = null; checks = null; openSheet(setView); try { const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { keys = { l: [], me: '' }; } if (sheet?.view === setView) reSheet(); },
+  theme: b => { cfg.theme = b.dataset.v; saveCfg(); paint(); reSheet(); }, weeks: b => { cfg.weeks = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, first: b => { cfg.first = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, len: b => { cfg.len = +b.dataset.v; saveCfg(); reSheet(); },
+  newkey: async b => { b.disabled = true; try { made = (await call({ a: 'newkey', name: '還沒連線的裝置' })).key; const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
+  offkey: async b => { b.disabled = true; try { await call({ a: 'offkey', id: b.dataset.i }); keys.l = keys.l.filter(k => k.id !== b.dataset.i); toast('停用了，那台要重新連線才能用。'); } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
+  check: async () => { checks = 1; reSheet(); try { checks = (await call({ a: 'check' })).list; } catch (x) { checks = human(x.message); } reSheet(); },
+  forget: async () => { const n = db.box.length; if (!await ask('這台要登出嗎？', n ? `還有 ${n} 個改動沒送到 Google，登出就會不見。` : '下次要用，得再貼一次網址和密碼。', [['取消', '', 'line'], ['登出', '1', 'red']])) return ACT.set(); localStorage.removeItem(KEY); localStorage.removeItem(DATA); location.reload(); },
+};
+let quiet = 0;
+document.addEventListener('click', e => {
+  if (now() < quiet) { e.preventDefault(); e.stopPropagation(); return; }
+  const b = e.target.closest('[data-a]');
+  if (e.target.id === 'shade' && !e.target.dataset.ask && !F) return close();
+  if (pop && !e.target.closest('#pop') && b?.dataset.a !== 'open') { shut(); if (!b || ['pick', 'newday'].includes(b.dataset.a) || e.target.closest('.col')) return; }
+  if (!b) return; if (b.tagName !== 'A') e.preventDefault(); ACT[b.dataset.a]?.(b, e);
+});
+document.addEventListener('submit', e => { e.preventDefault(); join(); });
+document.addEventListener('dblclick', e => { const c = e.target.closest('.C'); if (c && !e.target.closest('.ev,.B,button')) edit(blank(c.dataset.d)); });
+document.addEventListener('input', e => {
+  const f = e.target.dataset.f, v = e.target.value; if (e.target.id === 'q') { Q.q = v; return seek(); } if (!F || !f) return;
+  if (['t', 'l', 'd'].includes(f)) { F[f] = v; if (f === 't') hint(); }
+});
+document.addEventListener('change', e => {
+  const f = e.target.dataset.f, v = e.target.value; if (!F || !f || ['t', 'l', 'd'].includes(f)) return; const was = { ...F }, r = F.rr;
+  if (f === 's' || f === 'st') { if (!v) return; F[f] = v; toEnd(F, was); if (f === 's' && r && !r.odd) { const k = C.ruleList(was.s).find(([, q]) => C.ruleSame(q, r, was.s)); if (k && !F.cus) F.rr = C.ruleList(v).find(q => q[0] === k[0])[1]; else if (r.f === 'MONTHLY') F.rr = { ...r, by: r.by.length ? [C.nthCode(v)] : [], md: r.by.length ? 0 : C.num(v) }; else if (r.f === 'WEEKLY' && r.by.length === 1) F.rr = { ...r, by: [C.CODE[C.wday(v)]] }; } }
+  else if (f === 'e' || f === 'et') { if (v) F[f] = v; }
+  else if (f === 'c') { F.c = v; }
+  else if (f === 'rr') { F.cus = v === 'X'; F.rr = v === 'X' ? r ? { ...r } : C.ruleList(F.s)[2][1] : C.ruleList(F.s).find(q => q[0] === v)[1]; if (!v) F.rr = null; }
+  else if (f === 'ri') F.rr = { ...r, i: Math.min(99, Math.max(1, +v || 1)) }; else if (f === 'rf') F.rr = { ...r, f: v, by: v === 'WEEKLY' ? [C.CODE[C.wday(F.s)]] : [], md: v === 'MONTHLY' ? C.num(F.s) : 0 };
+  else if (f === 'rm') F.rr = { ...r, by: v === 'n' ? [C.nthCode(F.s)] : [], md: v === 'n' ? 0 : C.num(F.s) }; else if (f === 'ru') F.rr = { ...r, u: v === 'u' ? C.monthAdd(F.s, 3) : '', n: v === 'n' ? 10 : 0 }; else if (f === 'rud') F.rr = { ...r, u: v || r.u }; else if (f === 'rn') F.rr = { ...r, n: Math.min(500, Math.max(1, +v || 1)) };
+  if (f[0] === 'r' && f !== 'rr') F.cus = true; fresh();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (drag) return endDrag(false); if (sheet) return close(); return shut(); }
+  if (sheet && e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.id === 'f-t') && F && !e.isComposing) { e.preventDefault(); return save(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]')) { e.preventDefault(); return e.target.click(); }
+  if (sheet || !cfg.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(), v = { d: 'day', 1: 'day', w: 'week', 2: 'week', x: 'weeks', 3: 'weeks', m: 'month', 4: 'month' }[k];
+  if (v) ACT.view({ dataset: { v } }); else if (k === 't') ACT.today(); else if (k === 'n' || k === 'c') ACT.new(); else if (k === '/') ACT.find(); else if (k === 'j' || k === 'arrowright' || k === 'pagedown') ACT.step({ dataset: { n: 1 } }); else if (k === 'k' || k === 'arrowleft' || k === 'pageup') ACT.step({ dataset: { n: -1 } }); else if (k === 'r') ACT.again(); else if (pop && k === 'e' && canEdit(byKey(pop))) ACT.edit(); else if (pop && (k === 'delete' || k === 'backspace') && canEdit(byKey(pop))) ACT.del(); else return; e.preventDefault();
+});
+// 在月曆上滾輪換月
+let wheel = 0, wt = 0; document.addEventListener('wheel', e => { if (sheet || pop || !e.target.closest('.G') || Math.abs(e.deltaY) < 4) return; if (now() - wt > 400) wheel = 0; wt = now(); wheel += e.deltaY; if (Math.abs(wheel) >= 100 && now() > ACT.wn) { ACT.wn = now() + 350; const n = Math.sign(wheel); wheel = 0; go(cfg.view === 'month' ? C.step('month', date, 0, n) : C.plus(date, 7 * n)); } }, { passive: true }); ACT.wn = 0;
+
+// ---- 拖曳 ----
+const under = (x, y, q) => document.elementsFromPoint(x, y).find(e => e.matches(q));
+const snap = (col, y) => Math.max(0, Math.min(1440, Math.round((y - col.getBoundingClientRect().top) / HH * 4) * 15));
+document.addEventListener('pointerdown', e => {
+  if (e.button || e.pointerType === 'touch' || sheet || $('.hello')) return; const b = e.target.closest('.ev,.B,.blk'), col = e.target.closest('.col'), cell = under(e.clientX, e.clientY, '.C');
+  if (b && !b.closest('.Ta')) { const v = byKey(b.dataset.k); if (!v || v.wait || !canEdit(v)) return; drag = { v, b, x: e.clientX, y: e.clientY, mode: b.matches('.blk') ? e.target.matches('u') ? 'size' : 'time' : 'day', day: (cell || col)?.dataset.d, id: e.pointerId }; if (drag.mode === 'time') drag.off = snap(col, e.clientY) - (v.S - C.ms(col.dataset.d)) / C.MIN; }
+  else if (col && db.cals.some(c => c.w)) drag = { mode: 'new', col, x: e.clientX, y: e.clientY, a: Math.floor(snap(col, e.clientY) / 30) * 30, day: col.dataset.d };
+});
+document.addEventListener('pointermove', e => {
+  if (!drag) return; const g = drag; if (!g.on) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return; if (g.mode === 'new' && pop) { shut(); } g.on = true; shut(); g.b?.classList.add('dim'); if (g.mode === 'day') { g.g = document.createElement('div'); g.g.className = 'ghosty'; g.g.style.cssText = ink(g.v); g.g.textContent = nameOf(g.v); document.body.append(g.g); } document.body.style.cursor = g.mode === 'size' ? 'ns-resize' : g.mode === 'new' ? 'cell' : 'grabbing'; }
+  e.preventDefault();
+  if (g.mode === 'day') { g.g.style.transform = `translate(${e.clientX + 10}px,${e.clientY + 8}px)`; const c = under(e.clientX, e.clientY, '.C'); if (c !== g.c) { g.c?.classList.remove('drop'); c?.classList.add('drop'); g.c = c; } return; }
+  const ts = $('.Ts'), r = ts.getBoundingClientRect(); if (e.clientY > r.bottom - 26) ts.scrollTop += 10; if (e.clientY < r.top + 26) ts.scrollTop -= 10;
+  const col = g.mode === 'time' ? under(e.clientX, e.clientY, '.col') || g.to : g.col || g.b.closest('.col'), y = snap(col, e.clientY); g.to = col; let a, z;
+  if (g.mode === 'new') { a = Math.min(g.a, y); z = Math.max(g.a + 15, y); } else if (g.mode === 'size') { a = (g.v.S - C.ms(col.dataset.d)) / C.MIN; z = Math.max(a + 15, y); } else { a = Math.max(0, Math.min(1425, y - g.off)); z = a + (g.v.E - g.v.S) / C.MIN; }
+  g.A = a; g.Z = z; if (!g.n) { g.n = document.createElement('div'); g.n.className = 'blk new'; g.n.style.cssText = g.v ? ink(g.v) : `--k:${inkOf(inks[blank().c])}`; } if (g.n.parentNode !== col) col.append(g.n);
+  g.n.style.top = a / 60 * HH + 'px'; g.n.style.height = Math.max(18, (z - a) / 60 * HH - 2) + 'px'; g.n.style.left = '2px'; g.n.style.right = '6px'; const at = C.ms(col.dataset.d); g.n.innerHTML = `<b>${g.v ? esc(nameOf(g.v)) : '新行程'}</b><small>${C.hm(at + a * C.MIN)} – ${C.hm(at + z * C.MIN)}</small>`;
+});
+const endDrag = ok => {
+  const g = drag; if (!g) return; drag = null; document.body.style.cursor = ''; g.g?.remove(); g.n?.remove(); g.b?.classList.remove('dim'); g.c?.classList.remove('drop');
+  if (!g.on) { if (ok && g.mode === 'new' && !pop) { const S = C.ms(g.day) + g.a * C.MIN; quiet = now() + 50; edit(blank(g.day, S, S + cfg.len * C.MIN)); } return; }
+  quiet = now() + 60; if (!ok) return; const v = g.v;
+  if (g.mode === 'day') { const n = g.c && g.day ? C.gap(g.day, g.c.dataset.d) : 0; if (!n) return; if (v.a) shift(v, C.plus(v.ds, n), C.plus(v.de, n + 1)); else { const S = C.ms(C.plus(v.ds, n)) + (v.S - C.ms(v.ds)); shift(v, S, S + v.E - v.S); } return; }
+  const at = C.ms(g.to.dataset.d), S = at + g.A * C.MIN, E = at + g.Z * C.MIN; if (g.mode === 'new') return edit(blank(g.to.dataset.d, S, E)); if (S !== v.S || E !== v.E) shift(v, S, E);
+};
+document.addEventListener('pointerup', () => endDrag(true)); document.addEventListener('pointercancel', () => endDrag(false));
+
+// ---- 開始 ----
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { shut(); paint(); }, 120); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { roll(); paint(); pump(); pull(); } else saveData(true); });
+addEventListener('online', () => { lost = false; pump(); pull(true); });
+let was = today(); const roll = () => { const t = today(); if (t !== was) { if (sel === was) sel = t; if (date === was) date = t; was = t; } };
+setInterval(() => { if (document.hidden || !cfg.key) return; roll(); if (!sheet && !pop && !drag) paint(); pump(); pull(); }, C.MIN);
+self.kuriTest = { db, cfg, pull, pump };
+if (cfg.key && cfg.url) { tints(); paint(); pull(true); pump(); } else hello();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+document.fonts?.ready.then(() => paint());
+})();
