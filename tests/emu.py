@@ -102,9 +102,20 @@ await want('單次：變成重複',async()=>call({a:'edit',id:(await nth(0)).id,
 await want('換日曆',async()=>{const e=await nth(0);await call({a:'edit',...on(e,{scope:'all'}),to:'%s',v:{t:'栗子檢查搬'}})},'');
 const m=(await KuriPhone.call({a:'find',q:'栗子檢查搬',from:d(0)+'T00:00:00+08:00',to:d(9)+'T00:00:00+08:00'})).events;out.push(['搬過去了，也搜尋得到',m.length===2&&m[0].c==='%s',JSON.stringify(m)]);await KuriPhone.call({a:'del',c:m[0].c,id:m[0].id,r:m[0].r,scope:'all'});
 let w='';try{await KuriPhone.call({a:'add',c:'%s',z,v:{t:'不行',s:d(1),e:d(2)}})}catch(e){w=e.message}out.push(['唯讀日曆擋下來',w==='forbidden',w]);return out""" % (L, M, M, R)
-r = js(CHECK)
-if isinstance(r, list): [T('日曆資料庫：' + a, b, g) for a, b, g in r]
-else: T('日曆資料庫檢查', False, r)
+def check(name):
+    r = js(CHECK)
+    if isinstance(r, list): [T(f'{name}：{a}', b, g) for a, b, g in r]
+    else: T(name, False, r)
+check('沒同步過的')
+# 再來一次，這次假裝已經和 Google 同步過：一新增就補上同步編號
+import threading
+stop = False
+def mark():
+    while not stop:
+        sh(f"content update --uri 'content://com.android.calendar/events?caller_is_syncadapter=true&{AC}' --bind _sync_id:s:g1 --bind dirty:i:0 --where \"title='栗子檢查' AND rrule IS NOT NULL AND _sync_id IS NULL\""); time.sleep(.3)
+th = threading.Thread(target=mark); th.start()
+CHECK = CHECK.replace("await want('只改一次'", "await new Promise(r=>setTimeout(r,6000));out.push(['有同步編號了',JSON.parse(KuriCal.row(+(await nth(0)).r)).sy===1,KuriCal.row(+(await nth(0)).r)]);await want('只改一次'")
+check('同步過的'); stop = True; th.join()
 # 畫面操作
 app(); T('新增', tap('^新增$')); time.sleep(1); sh('input text Dentist'); time.sleep(1); shot('04-new'); js("document.querySelector('[data-a=save]').click()"); time.sleep(2); q = sh("content query --uri content://com.android.calendar/events --projection title:dtstart --where \"title='Dentist'\""); T('從畫面新增存進手機日曆', 'Dentist' in q, q); shot('05-added')
 T('點一天看整天', tap('^教學研究會$|10:15 教學研究會|教學研究會')); shot('06-tap'); sh('input keyevent 4'); time.sleep(1)
@@ -117,7 +128,7 @@ sh('input keyevent 4'); time.sleep(1); sh('input keyevent 3'); time.sleep(4); sh
 def notes(): return sh('dumpsys notification --noredact | grep -E "NotificationRecord|android.title=|android.text=" | grep -A2 bacon')
 a = sh("dumpsys alarm | grep -B1 -A5 'kuricalendar.RING' | head -14"); T('鬧鐘排好了', 'RING' in a, a)
 setclock(D(6, 10, 4, 55)); time.sleep(4); shot('12-headsup'); time.sleep(8); n = notes(); T('會議前 10 分鐘提醒', '教學研究會' in n and '圖書室' in n and '10 分鐘後' in n, n)
-sh('cmd statusbar expand-notifications'); time.sleep(2); shot('13-shade'); T('點通知打開那一天', tap('^教學研究會$')); time.sleep(5); ws = None; shot('14-open'); T('打開的是那件行程', js("return document.querySelector('#pop').innerText.includes('教學研究會')") is True, js("return document.body.innerText.slice(0,200)"))
+sh('cmd statusbar expand-notifications'); time.sleep(2); shot('13-shade'); T('點通知打開那一天', tap('^教學研究會$')); time.sleep(5); ws = None; shot('14-open'); T('打開的是那件行程', js("const p=document.querySelector('#pop');return p.getBoundingClientRect().height>50&&p.innerText.includes('教學研究會')") is True, js("return document.querySelector('#pop').outerHTML.slice(0,300)")); shot('14b-open')
 sh('input keyevent 3'); time.sleep(2); sh('am kill ' + P); i = add(M, '臨時會議', MS(6, 10, 30), MS(6, 11), bell=5); time.sleep(16); setclock(D(6, 10, 24, 55)); time.sleep(12); n = notes(); T('App 沒開時，新同步進來的也會提醒', '臨時會議' in n, n + sh("dumpsys jobscheduler | grep -A12 kuricalendar | head -30"))
 setclock(D(18, 7, 30)); sh('am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + P); time.sleep(6); n = notes(); T('整天的事前一天提醒', '第三次段考' in n and '明天' in n, n); setclock(D(6, 10, 30)); sh('cmd notification cancel_all')
 # 小工具

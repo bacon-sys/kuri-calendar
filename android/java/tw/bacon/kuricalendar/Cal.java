@@ -92,10 +92,10 @@ final class Cal {
     }
 
     static JSONObject row(Context c, long id) throws JSONException {
-        String[] f = {Events.CALENDAR_ID, Events.TITLE, Events.EVENT_LOCATION, Events.DESCRIPTION, Events.DTSTART, Events.DTEND, Events.DURATION, Events.ALL_DAY, Events.EVENT_TIMEZONE, Events.RRULE, Events.EXDATE, Events.EVENT_COLOR_KEY, Events.AVAILABILITY, Events.ACCESS_LEVEL, Events.ORIGINAL_ID, Events.ORIGINAL_INSTANCE_TIME};
+        String[] f = {Events.CALENDAR_ID, Events.TITLE, Events.EVENT_LOCATION, Events.DESCRIPTION, Events.DTSTART, Events.DTEND, Events.DURATION, Events.ALL_DAY, Events.EVENT_TIMEZONE, Events.RRULE, Events.EXDATE, Events.EVENT_COLOR_KEY, Events.AVAILABILITY, Events.ACCESS_LEVEL, Events.ORIGINAL_ID, Events.ORIGINAL_INSTANCE_TIME, Events._SYNC_ID};
         try (Cursor q = c.getContentResolver().query(ContentUris.withAppendedId(Events.CONTENT_URI, id), f, Events.DELETED + "=0", null, null)) {
             if (q == null || !q.moveToFirst()) throw new IllegalStateException("Not Found");
-            JSONObject o = new JSONObject().put("id", id).put("c", q.getLong(0)).put("t", cell(q, 1)).put("l", cell(q, 2)).put("d", cell(q, 3)).put("b", q.getLong(4)).put("du", cell(q, 6)).put("ad", q.getInt(7) != 0).put("tz", cell(q, 8)).put("rr", cell(q, 9)).put("ex", cell(q, 10)).put("ck", cell(q, 11)).put("av", q.getInt(12)).put("al", q.getInt(13));
+            JSONObject o = new JSONObject().put("id", id).put("c", q.getLong(0)).put("t", cell(q, 1)).put("l", cell(q, 2)).put("d", cell(q, 3)).put("b", q.getLong(4)).put("du", cell(q, 6)).put("ad", q.getInt(7) != 0).put("tz", cell(q, 8)).put("rr", cell(q, 9)).put("ex", cell(q, 10)).put("ck", cell(q, 11)).put("av", q.getInt(12)).put("al", q.getInt(13)).put("sy", q.isNull(16) ? 0 : 1);
             if (!q.isNull(5) && q.getLong(5) > 0) o.put("e", q.getLong(5));
             if (!q.isNull(14)) o.put("oi", q.getLong(14)).put("ot", q.getLong(15));
             Set<Long> one = new HashSet<>();

@@ -70,20 +70,20 @@ final class Draw {
             if (i == 7) {
                 f.setShader(new LinearGradient(0, y, 0, y + b, night ? 0xFF1B2542 : 0xFFFBF0DA, night ? 0xFF2B365A : 0xFFF6E2BC, Shader.TileMode.CLAMP)); g.drawRoundRect(x, y, x + a, y + b, 13, 13, f); f.setShader(null);
                 int s = g.save(); android.graphics.Path clip = new android.graphics.Path(); clip.addRoundRect(x, y, x + a, y + b, 13, 13, android.graphics.Path.Direction.CW); g.clipPath(clip); box(x, y + b - 8, a, 8, 0, night ? 0xFF7A5538 : 0xFFC08A52); g.restoreToCount(s);
-                kuri(x + 6, y + b - 3, a * .5f, b - 8); say(x + a * .5f, y + 8, a * .5f - 8); continue;
+                kuri(x + 6, y + b - 3, a * .5f, b - 8); say(x + a * .5f, y + 8, a * .5f - 8, y + b - 9); continue;
             }
             LocalDate d = first.plusDays(i); boolean is = d.equals(today); box(x, y, a, b, 13, d.getDayOfWeek().getValue() > 5 ? we : paper); if (is) ring(x, y, a, b, 13);
             float n = text("" + d.getDayOfMonth(), x + 9, y + 13, 17, is ? main : ink, a); text(Plan.wd(d), x + 14 + n, y + 14, 12.5f, soft, 40); box(x + 8, y + 24, a - 16, 1.2f, 0, line);
-            List<Plan.Item> l = Plan.on(list, d); int k = l.size() > max ? max - 1 : l.size();
+            List<Plan.Item> l = Plan.on(list, d); if (is && l.size() > max) l.removeIf(e -> !e.all && e.end <= now); int k = l.size() > max ? max - 1 : l.size();
             if (max == 1 && l.size() > 1) { text("・" + l.size() + " 件", x + 30 + n, y + 14, 12.5f, main, a); k = 1; }
             for (int j = 0; j < k; j++) row(l.get(j), x + 8, y + 27 + j * lh, a - 13, 13, lh);
             if (l.size() > k && max > 1) text("還有 " + (l.size() - k) + " 件", x + 8, y + 27 + k * lh + lh / 2, 12.5f, main, a);
         }
         return bit;
     }
-    private void say(float x, float y, float room) {
+    private void say(float x, float y, float room, float end) {
         List<Plan.Item> l = p.list(today, today.plusDays(1)); Plan.Item n = null; int left = 0; for (Plan.Item i : l) if (!i.all && i.begin > now) { if (n == null) n = i; left++; }
-        String[] s = n == null ? new String[] {"今天沒有", "其他行程了"} : new String[] {"下一件", p.clock(n.begin), n.title}; for (int i = 0; i < s.length; i++) { float q = Math.min(room, wide(s[i], 13)); text(s[i], x + room - q, y + 8 + i * 17, 13, n != null && i == 1 ? main : ink, room); }
+        String[] s = n == null ? new String[] {"今天沒有", "其他行程了"} : new String[] {"下一件", p.clock(n.begin), n.title}; for (int i = 0; i < s.length && y + 16 + i * 17 <= end + 2; i++) { float q = Math.min(room, wide(s[i], 13)); text(s[i], x + room - q, y + 8 + i * 17, 13, n != null && i == 1 ? main : ink, room); }
     }
 
     Bitmap month(LocalDate m, LocalDate first, int n) {
@@ -96,9 +96,9 @@ final class Draw {
             if (d.getDayOfWeek().getValue() > 5) box(x, y + 1, cw, ch - 1, 0, we);
             if (i % 7 > 0) box(x, y, 1, ch, 0, line); if (i >= 7) box(x, y, cw, 1, 0, line);
             if (is) box(x + cw / 2 - 11, y + 2, 22, 16, 8, main); mid("" + d.getDayOfMonth(), x + cw / 2, y + 10, 12.5f, is ? on : out ? (soft & 0xFFFFFF) | 0x99000000 : ink);
-            List<Plan.Item> l = Plan.on(list, d); int k = l.size() > max ? Math.max(max > 1 ? 1 : 0, max - 1) : l.size();
+            List<Plan.Item> l = Plan.on(list, d); int k = Math.min(max, l.size());
             for (int j = 0; j < k; j++) { int q = l.get(j).color(night); box(x + 2, y + 20 + j * lh, cw - 3.5f, lh - 1.5f, 3.5f, tint(q)); text(l.get(j).title, x + 4, y + 20 + j * lh + (lh - 1.5f) / 2, 10, q, cw - 6.5f); }
-            if (l.size() > k) mid("+" + (l.size() - k), x + cw / 2, y + 20 + k * lh + lh / 2, 10, main);
+            if (l.size() > k) { String s = "+" + (l.size() - k); text(s, x + cw - 3 - wide(s, 10), y + 10, 10, main, 30); }
         }
         return bit;
     }
@@ -107,7 +107,7 @@ final class Draw {
         list = p.list(today, today.plusDays(15)); float side = Math.min(104, w * .3f);
         if (p.clear()) { box(8, 8, side - 10, 62, 16, paper); }
         text("" + today.getDayOfMonth(), 20, 32, 38, ink, side); text("星期" + Plan.wd(today), 20, 60, 13, soft, side);
-        kuri(12, h - 6, side - 14, Math.max(30, h - 78));
+        if (h < 135) kuri(64, h - 8, side - 62, h - 44); else kuri(12, h - 6, side - 14, h - 78);
         float x = side + 4, y = 10, a = w - x - 10, end = h - 10; box(x, y, a, end - y, 15, paper); y += 6; end -= 4; int shown = 0;
         for (int k = 0; k < 15 && y + 20 < end; k++) {
             LocalDate d = today.plusDays(k); List<Plan.Item> l = Plan.on(list, d); l.removeIf(i -> i.end <= now); if (k > 0) l.removeIf(i -> i.first.isBefore(d)); if (l.isEmpty() && k > 0) continue; if (k > 0 && y + 42 > end) break;

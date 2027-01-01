@@ -30,6 +30,12 @@ const make = (N, box = root.localStorage) => {
   /** 既有的一筆，抄成可以重新建立的樣子。 */
   const copy = w => ({ title: w.t, eventLocation: w.l, description: w.d, eventColor_index: w.ck, availability: w.av, accessLevel: w.al, allDay: w.ad ? 1 : 0, eventTimezone: w.tz, dtstart: w.b, ...(w.rr ? { rrule: w.rr, duration: w.du, exdate: w.ex } : { dtend: w.e }) });
   const long = w => w.e ? w.e - w.b : (() => { const m = String(w.du || '').match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/); return m ? ((+m[1] || 0) * 7 + (+m[2] || 0)) * C.DAY + (+m[3] || 0) * C.HOUR + (+m[4] || 0) * C.MIN + (+m[5] || 0) * 1000 : C.HOUR; })();
+  /** 跳過的那幾次（EXDATE）：讀成時間、寫回去。 */
+  const outs = w => String(w.ex || '').split(/\n/).flatMap(l => l.replace(/^.*:/, '').split(',')).map(x => x.trim().match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?$/)).filter(Boolean).map(m => m[4] ? +new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7]}`) : Date.UTC(m[1], m[2] - 1, m[3]));
+  const skip = (l, all) => l.length ? l.map(t => new Date(t).toISOString().replace(/[-:]|\.\d+/g, '').slice(0, all ? 8 : 16)).join(',') : null;
+  const shift = (l, w, n, s) => l.map(t => { const d = C.plus(loc(t, w.ad).slice(0, 10), n) + s.slice(10); return s.length === 10 ? utc(d) : +new Date(d); });
+  // 還沒和 Google 同步過的重複行程，手機系統不會處理「其中一次例外」，其他幾次反而會從畫面上消失。這時改成：原本的跳過那天，另外記一筆
+  const fresh = w => w.rr && !w.sy;
   const split = id => { const [ev, at] = String(id).split('@'); return { ev: +ev, at: at ? +at : 0 }; };
 
   const add = q => {
@@ -46,32 +52,37 @@ const make = (N, box = root.localStorage) => {
     }
     if (q.scope === 'one') {
       if (!at) { set(ev, { ...words(v), ...(v.s && time(v.s, v.e, false, q.z)) }, m); const w = get('row', ev); return { ev: look(ev, w.b + 1) }; }
+      const w0 = get('row', ev); if (fresh(w0)) {
+        const s = v.s || loc(at, w0.ad), e = v.e || loc(at + long(w0), w0.ad), { rrule, duration, exdate, ...b } = copy(w0), id = put(q.c, { ...b, ...words(v), ...time(s, e, false, v.s ? q.z : w0.tz) }, m ? JSON.parse(m) : w0.m);
+        try { set(ev, { exdate: skip([...outs(w0), at], w0.ad) }); } catch (x) { get('remove', id); throw x; } return { many: 1 };
+      }
       const t = v.s ? time(v.s, v.e, true, q.z) : {}; delete t.dtend; get('exception', ev, JSON.stringify({ ...words(v), ...t, originalInstanceTime: at }), m); return { many: 1 };
     }
     const w = get('row', +q.r), one = at ? null : get('row', ev), orig = at || one.ot, now = at || one.b, len = long(at ? w : one), s = v.s || loc(now, w.ad), e = v.e || loc(now + len, w.ad);
     if (q.scope === 'all' || orig === w.b) {
       const vals = { ...words(v), ...(rule && { rrule: rule }) };
       if (v.rr && !rule) Object.assign(vals, { rrule: null }, !v.s && time(loc(w.b, w.ad), loc(w.b + long(w), w.ad), false, w.tz));
-      if (v.s) { const n = C.gap(loc(now, w.ad).slice(0, 10), s.slice(0, 10)), a = C.plus(loc(w.b, w.ad).slice(0, 10), n), z = C.plus(a, C.gap(s.slice(0, 10), e.slice(0, 10))); Object.assign(vals, time(a + s.slice(10), z + e.slice(10), !(v.rr && !rule), q.z)); if (!v.rr && n) vals.rrule = C.ruleShift(w.rr, n, a); }
+      if (v.s) { const n = C.gap(loc(now, w.ad).slice(0, 10), s.slice(0, 10)), a = C.plus(loc(w.b, w.ad).slice(0, 10), n), z = C.plus(a, C.gap(s.slice(0, 10), e.slice(0, 10))); Object.assign(vals, time(a + s.slice(10), z + e.slice(10), !(v.rr && !rule), q.z)); if (!v.rr && n) vals.rrule = C.ruleShift(w.rr, n, a); if (w.ex && !(v.rr && !rule)) vals.exdate = skip(shift(outs(w), w, n, s), s.length === 10); }
       if (q.to && q.to !== q.c) moveTo(w, q.to, vals, m); else set(w.id, vals, m);
       return { many: 1 };
     }
     // 這次和以後：先建後半段，再把前半段截短
-    let rr = v.rr ? rule : C.ruleShift(w.rr, C.gap(loc(orig, w.ad).slice(0, 10), s.slice(0, 10)), s.slice(0, 10));
-    if (!v.rr && /COUNT=/.test(rr)) { const gone = get('exceptions', w.id).map(x => x.ot), seen = list(w.b, orig).filter(i => !i.oi && i.ev === w.id && i.b < orig).length + gone.filter(t => t < orig).length; rr = rr.replace(/COUNT=(\d+)/, (x, k) => 'COUNT=' + Math.max(1, k - seen)); }
-    const id = put(q.to || q.c, { ...copy(w), exdate: null, ...words(v), ...time(s, e, !!rr, v.s ? q.z : w.tz), ...(rr ? { rrule: rr } : { rrule: null }) }, m ? JSON.parse(m) : w.m);
+    const days = C.gap(loc(orig, w.ad).slice(0, 10), s.slice(0, 10)), ex = outs(w); let rr = v.rr ? rule : C.ruleShift(w.rr, days, s.slice(0, 10));
+    if (!v.rr && /COUNT=/.test(rr)) { const gone = get('exceptions', w.id).map(x => x.ot), seen = list(w.b, orig).filter(i => !i.oi && i.ev === w.id && i.b < orig).length + [...gone, ...ex].filter(t => t < orig).length; rr = rr.replace(/COUNT=(\d+)/, (x, k) => 'COUNT=' + Math.max(1, k - seen)); }
+    const id = put(q.to || q.c, { ...copy(w), exdate: rr ? skip(shift(ex.filter(t => t > orig), w, days, s), s.length === 10) : null, ...words(v), ...time(s, e, !!rr, v.s ? q.z : w.tz), ...(rr ? { rrule: rr } : { rrule: null }) }, m ? JSON.parse(m) : w.m);
     try { set(w.id, { rrule: C.ruleCut(w.rr, orig, w.ad) }); } catch (x) { get('remove', id); throw x; }
     for (const x of get('exceptions', w.id)) if (x.ot >= orig) get('remove', x.id);
     return { many: 1 };
   };
   const del = q => {
     const { ev, at } = split(q.id);
+    if (at && q.scope === 'one') { const w = get('row', ev); if (fresh(w)) { set(ev, { exdate: skip([...outs(w), at], w.ad) }); return { undo: { c: q.c, id: String(ev), ex: w.ex || null } }; } }
     if (q.r && q.scope === 'one') { const id = at ? get('exception', ev, JSON.stringify({ originalInstanceTime: at, eventStatus: 2 }), '').id : (set(ev, { eventStatus: 2 }), ev); return { undo: { c: q.c, id: String(id), st: 1 } }; }
     const w = get('row', q.r ? +q.r : ev);
     if (q.r && q.scope === 'next') { const orig = at || get('row', ev).ot; if (orig !== w.b) { set(w.id, { rrule: C.ruleCut(w.rr, orig, w.ad) }); for (const x of get('exceptions', w.id)) if (x.ot >= orig) get('remove', x.id); return { undo: { c: q.c, id: String(w.id), rr: w.rr } }; } }
     get('remove', w.id); return w.guests ? {} : { undo: { c: q.c, id: String(w.id), re: copy(w), m: w.m } };
   };
-  const back = q => { if (q.re) put(q.c, q.re, q.m); else if (q.rr) set(+q.id, { rrule: q.rr }); else set(+q.id, { eventStatus: 1 }); return { many: 1 }; };
+  const back = q => { if (q.re) put(q.c, q.re, q.m); else if (q.rr) set(+q.id, { rrule: q.rr }); else if ('ex' in q) set(+q.id, { exdate: q.ex }); else set(+q.id, { eventStatus: 1 }); return { many: 1 }; };
   const WRITE = { add, edit, del, back, rsvp: q => { get('attend', split(q.id).ev, { accepted: 1, declined: 2, tentative: 4 }[q.s]); return { many: 1 }; } };
   const call = async q => {
     if (q.a === 'hi') return { ok: true, cals: cals(), prefs: load('kuri-prefs', {}) };
