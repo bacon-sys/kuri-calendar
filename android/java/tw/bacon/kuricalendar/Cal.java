@@ -152,9 +152,19 @@ final class Cal {
     static JSONObject update(Context c, long id, String vals, String m) throws JSONException {
         ContentResolver r = c.getContentResolver();
         ContentValues v = values(vals);
-        write(c, row(c, id).getLong("c"));
+        JSONObject w = row(c, id);
+        write(c, w.getLong("c"));
+        // 系統只有在同時拿到開始時間和重複規則時，才會重新算出每一次
+        for (String k : new String[] {Events.RRULE, Events.EXDATE, Events.DTSTART, Events.DURATION}) if (v.containsKey(k)) { if (!v.containsKey(Events.DTSTART)) v.put(Events.DTSTART, w.getLong("b")); if (!v.containsKey(Events.RRULE) && !w.isNull("rr")) v.put(Events.RRULE, w.getString("rr")); break; }
         if (!m.isEmpty()) v.put(Events.HAS_ALARM, new JSONArray(m).length() > 0 ? 1 : 0);
         if (v.size() > 0 && colored(v, x -> r.update(ContentUris.withAppendedId(Events.CONTENT_URI, id), x, null, null)) == 0) throw new IllegalStateException("Not Found");
+        if (v.containsKey(Events.STATUS) && w.has("oi")) { // 其中一次刪掉又復原：請整個系列重算
+            JSONObject b = row(c, w.getLong("oi"));
+            ContentValues n = new ContentValues();
+            n.put(Events.DTSTART, b.getLong("b"));
+            n.put(Events.RRULE, b.getString("rr"));
+            r.update(ContentUris.withAppendedId(Events.CONTENT_URI, w.getLong("oi")), n, null, null);
+        }
         ring(r, id, m);
         return new JSONObject();
     }

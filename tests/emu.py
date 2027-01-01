@@ -115,6 +115,12 @@ def mark():
         sh(f"content update --uri 'content://com.android.calendar/events?caller_is_syncadapter=true&{AC}' --bind _sync_id:s:g1 --bind dirty:i:0 --where \"title='栗子檢查' AND rrule IS NOT NULL AND _sync_id IS NULL\""); time.sleep(.3)
 th = threading.Thread(target=mark); th.start()
 CHECK = CHECK.replace("await want('只改一次'", "await new Promise(r=>setTimeout(r,6000));out.push(['有同步編號了',JSON.parse(KuriCal.row(+(await nth(0)).r)).sy===1,KuriCal.row(+(await nth(0)).r)]);await want('只改一次'")
+CHECK = CHECK.replace("await want('這次和以後'", """await want('刪沒改過的一次',async()=>{u=(await call({a:'del',...on(await nth(2),{scope:'one'})})).undo},'1@10:00-11:00 9@13:00-14:00 22@10:00-11:00');
+await want('復原沒改過的一次',async()=>call({a:'back',...u}),'1@10:00-11:00 9@13:00-14:00 15@10:00-11:00 22@10:00-11:00');
+await want('刪改過的一次',async()=>{u=(await call({a:'del',...on(await nth(1),{scope:'one'})})).undo},'1@10:00-11:00 15@10:00-11:00 22@10:00-11:00');
+await want('復原改過的一次',async()=>call({a:'back',...u}),'1@10:00-11:00 9@13:00-14:00 15@10:00-11:00 22@10:00-11:00');
+await want('改第四次',async()=>call({a:'edit',...on(await nth(3),{scope:'one'}),v:{s:d(22)+'T12:00',e:d(22)+'T13:00'}}),'1@10:00-11:00 9@13:00-14:00 15@10:00-11:00 22@12:00-13:00');
+await want('這次和以後'""")
 check('同步過的'); stop = True; th.join()
 # 畫面操作
 app(); T('新增', tap('^新增$')); time.sleep(1); sh('input text Dentist'); time.sleep(1); shot('04-new'); js("document.querySelector('[data-a=save]').click()"); time.sleep(2); q = sh("content query --uri content://com.android.calendar/events --projection title:dtstart --where \"title='Dentist'\""); T('從畫面新增存進手機日曆', 'Dentist' in q, q); shot('05-added')
