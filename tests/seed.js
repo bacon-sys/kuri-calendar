@@ -9,5 +9,6 @@ module.exports = g => {
   g.add('會議研習', '數位學習公開課示範分享活動', t(w(3), '13:30'), t(w(3), '16:30'), { location: '示範國民小學', description: '請帶筆電<br>會議連結 <a href="https://meet.google.com/abc-defg-hij">https://meet.google.com/abc-<wbr>defg-hij</a><script>window.BAD=1</script>' });
   g.add('全校行事曆', '期末午餐會議', t(w(3), '14:00'), t(w(3), '15:30')); g.add('全校行事曆', '技藝專班第二次上課', t(w(2), '08:00'), t(w(2), '15:00')); g.add('全校行事曆', '課程教學領導專題講座與實務分享', t(w(1), '10:00'), t(w(1), '15:30')); g.add('全校行事曆', '第三次段考', d(w(16)), d(w(18)), { transparency: 'transparent' }); g.add('全校行事曆', '歌唱比賽暨結業式', d(w(17)), d(w(18))); g.add('全校行事曆', '田徑隊外縣市移地訓練營', d(w(11)), d(w(16)));
   g.add('家庭日曆', '紀念日', d(w(11)), d(w(12)), { recurrence: ['RRULE:FREQ=YEARLY'] }); g.add('台灣的節慶假日', '元旦', d(w(5)), d(w(6)));
+  g.todo('School', '交課表調查', d(0)); g.todo('School', '印段考考卷', d(2), { notes: '雙面' }); g.todo('School', '回覆問卷', d(-3)); g.todo('Home', '整理照片'); g.todo('Home', '買木屑'); g.todo('Home', '指派的事', d(1), { assignmentInfo: {} });
   g.add('會議研習', '<img src=x onerror="window.BAD=1">測試', t(w(4), '13:00'), t(w(4), '13:30'), { attendees: [{ email: 'boss@x', displayName: '主辦人', organizer: true, responseStatus: 'accepted' }, { email: 'me@x', self: true, responseStatus: 'needsAction' }] });
 };

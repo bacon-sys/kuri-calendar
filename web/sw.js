@@ -6,3 +6,5 @@ addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(NAME).then(async c => (await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })) ?? fetch(e.request)));
 });
+// 點了電腦的提醒：叫出栗子，翻到那一天
+addEventListener('notificationclick', e => { e.notification.close(); const d = e.notification.data; e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const c = l.find(c => c.url.startsWith(registration.scope)); if (!c) return clients.openWindow('./'); c.postMessage({ kuri: d }); return c.focus(); })); });

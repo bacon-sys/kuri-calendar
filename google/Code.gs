@@ -9,6 +9,12 @@ function start() {
   console.log('要填進栗子的密碼：' + k);
 }
 
+/** 換成新版程式之後執行這個：重新檢查和授權，不會產生新密碼。 */
+function update() {
+  const bad = check_().filter(x => !x[1]);
+  console.log(bad.length ? '這些項目沒過，請截圖給 Claude：' + bad.map(x => x[0] + (x[2] ? '（' + x[2] + '）' : '')).join('、') : '檢查全部通過' + (TODO_() ? '，待辦也可以用了' : '。待辦還沒開啟：在「服務」加入 Google Tasks API 後再執行一次'));
+}
+
 /** 懷疑密碼外流時執行這個：所有裝置的密碼馬上失效。之後再執行 start 拿新的。 */
 function resetAll() {
   PropertiesService.getScriptProperties().deleteProperty('keys');
@@ -60,13 +66,14 @@ function touch_(me, name) {
 }
 
 // ---- 分派 ----
-const WRITE_ = { add: add_, edit: edit_, del: del_, back: back_, rsvp: rsvp_ };
+const WRITE_ = { add: add_, edit: edit_, del: del_, back: back_, rsvp: rsvp_, tadd: tadd_, tedit: tedit_, tdel: tdel_ };
 
 function work_(q, me) {
   if (q.a === 'hi') { touch_(me, q.name); return { ok: true, cals: cals_(), prefs: read_('prefs', {}), dev: me.id }; }
   if (q.a === 'pull') { touch_(me); return pull_(q); }
   if (q.a === 'get') return { ok: true, rr: Calendar.Events.get(q.c, q.id).recurrence || [] };
   if (q.a === 'find') return find_(q);
+  if (q.a === 'todo') return todo_();
   if (q.a === 'keys') return { ok: true, dev: me.id, keys: read_('keys', []).map(x => ({ id: x.id, n: x.n, at: x.at, seen: x.seen })) };
   if (q.a === 'check') return { ok: true, list: check_() };
   return locked_(() => {
@@ -284,6 +291,71 @@ function rsvp_(q) {
   return { ev: slim_(Calendar.Events.patch({ attendees: l }, q.c, q.id, { sendUpdates: 'all' }), q.c) };
 }
 
+// ---- 待辦（Google Tasks）：沒有加這個服務也能用行事曆 ----
+const TODO_ = () => typeof Tasks !== 'undefined';
+const due_ = d => d ? d + 'T00:00:00.000Z' : null;
+
+function tlists_() {
+  let page; const l = [];
+  do { const r = Tasks.Tasklists.list({ maxResults: 100, pageToken: page }); l.push.apply(l, r.items || []); page = r.nextPageToken; } while (page);
+  return l.map(x => ({ id: x.id, n: x.title }));
+}
+
+/** 只讀還沒做完的。 */
+function todo_() {
+  if (!TODO_()) return { ok: true, off: 1 };
+  const lists = tlists_(), items = [];
+  for (const l of lists) {
+    let page;
+    do {
+      const r = Tasks.Tasks.list(l.id, { showCompleted: false, showAssigned: true, maxResults: 100, pageToken: page });
+      for (const t of r.items || []) if (!t.deleted && t.status !== 'completed') items.push(tslim_(t, l.id));
+      page = r.nextPageToken;
+    } while (page);
+  }
+  return { ok: true, lists: lists, items: items };
+}
+const tslim_ = (t, c) => { const o = { id: t.id, c: c, t: t.title || '', due: (t.due || '').slice(0, 10) }; if (t.notes) o.d = t.notes; if (t.assignmentInfo) o.x = 1; return o; };
+
+function tadd_(q) {
+  const t = { title: q.v.t };
+  if (q.v.due) t.due = due_(q.v.due);
+  if (q.v.d) t.notes = q.v.d;
+  return { ev: tslim_(Tasks.Tasks.insert(t, q.c), q.c) };
+}
+
+/** 只送有變的欄位。換清單要先在新的清單建好，才刪舊的。 */
+function tedit_(q) {
+  const v = q.v, t = {};
+  if ('t' in v) t.title = v.t;
+  if ('d' in v) t.notes = v.d;
+  if ('due' in v) t.due = due_(v.due);
+  if ('done' in v) { t.status = v.done ? 'completed' : 'needsAction'; if (!v.done) t.completed = null; }
+  if (q.to && q.to !== q.c) {
+    alone_(q.c, q.id);
+    const old = Tasks.Tasks.get(q.c, q.id), n = { title: 't' in v ? v.t : old.title };
+    const due = 'due' in v ? due_(v.due) : old.due, notes = 'd' in v ? v.d : old.notes;
+    if (due) n.due = due;
+    if (notes) n.notes = notes;
+    const made = Tasks.Tasks.insert(n, q.to);
+    Tasks.Tasks.remove(q.c, q.id);
+    return { ev: tslim_(made, q.to) };
+  }
+  return { ev: tslim_(Tasks.Tasks.patch(t, q.c, q.id), q.c) };
+}
+
+/** 別人指派的、底下還有子工作的不刪，免得連帶刪到別的。 */
+function alone_(c, id) {
+  if (Tasks.Tasks.get(c, id).assignmentInfo) throw new Error('這件是別人指派的，請到 Google Tasks 處理');
+  let page;
+  do {
+    const r = Tasks.Tasks.list(c, { showCompleted: false, maxResults: 100, pageToken: page });
+    if ((r.items || []).some(t => t.parent === id)) throw new Error('這件底下還有子工作，請到 Google Tasks 處理');
+    page = r.nextPageToken;
+  } while (page);
+}
+function tdel_(q) { alone_(q.c, q.id); Tasks.Tasks.remove(q.c, q.id); return {}; }
+
 // ---- 檢查：只用「栗子測試」日曆，做完會清掉 ----
 function check_() {
   const z = 'Asia/Taipei', out = [], made = [];
@@ -307,5 +379,6 @@ function check_() {
     want('改成整天', () => { const e = nth(0); edit_(q({ id: e.id, r: e.r, scope: 'one', v: { s: d(1), e: d(2) } })); }, '1@整天 9@13:00 16@08:30乙 23@08:30乙');
     want('全部刪除', () => { const l = list(); del_(q({ id: l[0].id, r: l[0].r, scope: 'all' })); del_(q({ id: l[2].id, r: l[2].r, scope: 'all' })); }, '');
   } finally { wipe(); }
+  if (TODO_()) { try { todo_(); out.push(['讀取待辦', true]); } catch (x) { out.push(['讀取待辦', false, msg_(x)]); } }
   return out;
 }

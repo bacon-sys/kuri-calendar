@@ -36,7 +36,7 @@ with sync_playwright() as p:
     g.fill('#h-u', URL); g.fill('#h-k', 'aaaa-bbbb-cccc-dddd'); g.click('.hello .btn'); g.wait_for_selector('.hello .err:not(:empty)'); t('密碼不對會說', '密碼不對' in g.inner_text('.hello'))
     g.fill('#h-k', KEY); g.click('.hello .btn'); g.wait_for_selector('.ev'); g.wait_for_timeout(900)
     t('預設是月，從星期日開始', g.locator('.dow span').first.inner_text() == '星期日' and g.locator('[data-v=month][aria-pressed=true]').count() == 1)
-    t('日曆七本，Google 關掉的也關掉', g.locator('.cal').count() == 7 and g.locator('.cal [aria-checked=false]').count() == 1)
+    t('日曆七本加待辦，Google 關掉的也關掉', g.locator('.cal').count() == 8 and g.locator('.cal [aria-checked=false]').count() == 1)
     t('內容不會被當成程式', g.evaluate('window.BAD') is None); shot('02-month')
     g.click('[data-v=weeks]'); g.wait_for_timeout(200); t('三週有三列', g.locator('.W').count() == 3)
     t('一個行程一行', g.evaluate("[...document.querySelectorAll('.ev')].every(e=>e.getBoundingClientRect().height<=26)")); t('格子沒有超出', g.evaluate("[...document.querySelectorAll('.C')].every(c=>c.scrollHeight<=c.clientHeight+1)")); shot('03-weeks')
@@ -69,6 +69,17 @@ with sync_playwright() as p:
     c = g.locator(f'.col[data-d="{day(w(6))}"]').bounding_box(); top = g.locator('.Ts').bounding_box()['y'] + 60; g.mouse.move(c['x'] + 50, top); g.mouse.down(); g.mouse.move(c['x'] + 50, top + 50, steps=4); g.mouse.move(c['x'] + 50, top + 108, steps=4); g.mouse.up(); g.wait_for_selector('#f-t'); t('拉出一段新行程', g.input_value('[data-f=s]') == day(w(6)) and g.inner_text('#f-len').startswith('2')); g.keyboard.press('Escape'); g.keyboard.press('d'); g.wait_for_selector('.TG'); g.wait_for_timeout(200); shot('11-day'); t('日只有一欄', g.locator('.col').count() == 1)
     # Google 那邊改
     g.keyboard.press('x'); ctl(add=['家庭日曆', '爺爺生日', day(w(2)), day(w(3))]); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")'); t('Google 新增的會出現', True); ctl(drop='爺爺生日'); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")', state='detached'); t('Google 刪掉的會消失', True)
+    # 待辦
+    todo = lambda: {q['title']: q for q in ctl(todos=1)}
+    act('today'); g.wait_for_selector('.ev.T:has-text("交課表調查")'); t('待辦在今天，過期的也跟著', g.locator(f'.C[data-d="{day()}"] .T').count() == 2); act('tab', 1); act('free'); t('沒日期的在有空再做', g.locator('.leaf .T:has-text("買木屑")').count() == 1); shot('17-todo')
+    g.click('.R .ev.T:has-text("交課表調查") .tick'); idle(); t('打勾存進 Google Tasks', todo()['交課表調查']['status'] == 'completed' and g.locator('.R .ev.T.done:has-text("交課表調查") svg').count() == 1); g.click('.R .ev.T:has-text("交課表調查") .tick'); idle(); t('可以取消打勾', todo()['交課表調查']['status'] == 'needsAction')
+    g.keyboard.press('n'); act('kind', 1); g.fill('#f-t', '明天要帶雨傘'); act('said'); shot('18-todo-form'); t('待辦也看得懂日期', g.input_value('[data-f=due]') == day(1)); act('save'); idle(); q = todo(); k = [x for x in q if '雨傘' in x]; t('新增待辦', len(k) == 1 and q[k[0]]['due'][:10] == day(1))
+    g.locator('.leaf .T:has-text("買木屑") [data-a=open]').click(); act('edit'); g.click('[data-a=due] >> nth=1'); act('save'); idle(); t('改日期', todo()['買木屑']['due'][:10] == day())
+    d2 = day(2) if wd < 5 else day(-2); A = g.locator('.R .ev.T:has-text("買木屑") span').bounding_box(); B = g.locator(f'.C[data-d="{d2}"]').bounding_box(); g.mouse.move(A['x'] + 20, A['y'] + 8); g.mouse.down(); g.mouse.move(A['x'] + 40, A['y'] + 20, steps=3); g.mouse.move(B['x'] + 40, B['y'] + B['height'] - 20, steps=5); g.mouse.up(); idle(); t('拖待辦換日期', todo()['買木屑']['due'][:10] == d2); g.click('#toast button'); idle()
+    g.locator('.R .ev.T:has-text("買木屑")').click(); act('del'); idle(); t('刪待辦', '買木屑' not in todo()); g.locator('.R .ev.T:has-text("指派的事")').click(); t('指派的不能改', g.locator('#pop [data-a=edit]').count() == 0); g.keyboard.press('Escape'); g.keyboard.press('w'); g.wait_for_selector('.Ta .B.T'); shot('19-todo-week'); t('週檢視的待辦在整天那排', True); g.keyboard.press('x')
+    # 電腦提醒
+    g.evaluate("()=>{window.BELL=[];window.Notification=class{constructor(t,o){BELL.push([t,o.body])}static permission='default';static async requestPermission(){return Notification.permission='granted'}}}"); ctl(add=['家庭日曆', '接孩子', g.evaluate("()=>{const d=new Date(Date.now()+6e5);return Core.ymd(d)+'T'+Core.hm0(d)+':00'}"), g.evaluate("()=>{const d=new Date(Date.now()+6e5+36e5);return Core.ymd(d)+'T'+Core.hm0(d)+':00'}"), {'reminders': {'useDefault': False, 'overrides': [{'method': 'popup', 'minutes': 10}]}}])
+    act('set'); act('bellset'); g.wait_for_selector('[data-a=belltry]'); shot('20-bell'); g.keyboard.press('Escape'); t('打開時不會一次跳一堆舊的', g.evaluate('()=>BELL.length') == 0); act('again'); g.wait_for_timeout(700); n = g.evaluate('()=>BELL'); t('時間到會跳', len(n) == 1 and n[0][0] == '接孩子' and '分鐘後' in n[0][1]); g.evaluate('()=>kuriTest.ringing()'); t('不會重複跳', g.evaluate('()=>BELL.length') == 1)
     # 沒網路
     down[0] = True; g.keyboard.press('n'); g.fill('#f-t', '沒網路記的'); g.keyboard.press('Enter'); g.wait_for_selector('.note'); t('沒網路也記得住', g.locator('.wait:has-text("沒網路記的")').count() >= 1 and '1 個改動' in g.inner_text('.note')); shot('12-offline'); g.reload(); g.wait_for_selector('.wait:has-text("沒網路記的")'); t('重開還在', True); down[0] = False; act('again'); idle(); t('有網路就補送，而且只有一件', sum('沒網路記的' in s for c in ['會議研習', '活動日曆', '全校行事曆'] for s in ctl(show=c)) == 1)
     # 失敗

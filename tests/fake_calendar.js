@@ -44,6 +44,11 @@ const make = () => {
     move: (id, e, to) => { const c = W(id), t = W(to), i = c.items.findIndex(q => q.id === e); if (i < 0) err('Cannot move an instance'); const [m] = c.items.splice(i, 1); t.items.push(m); for (const k in c.ex) if (k.startsWith(e + '_')) { t.ex[k] = c.ex[k]; delete c.ex[k]; } return clone(m); },
     instances: (id, e, o) => { const c = C(id), m = find(c, e); return { items: inst(c, m).filter(q => (o.showDeleted || q.status !== 'cancelled') && (!o.timeMax || val(q.start) < Date.parse(o.timeMax))) }; },
   };
+  const tl = [], TL = id => tl.find(l => l.id === id) || err('Not Found'), TT = (l, id) => TL(l).items.find(t => t.id === id) || err('Not Found');
+  const Tasks = { Tasklists: { list: () => tl.length ? { items: tl.map(l => ({ id: l.id, title: l.title })) } : {} }, Tasks: {
+    list: (l, o) => { const a = TL(l).items.filter(t => o.showCompleted !== false || t.status !== 'completed'), s = +(o.pageToken || 0), n = Math.min(o.maxResults, 3); return { ...(a.length && { items: clone(a.slice(s, s + n)) }), ...(s + n < a.length && { nextPageToken: String(s + n) }) }; },
+    get: (l, id) => clone(TT(l, id)), insert: (b, l) => { const t = { id: 'T' + ++seq + '_x-Y', status: 'needsAction', ...clone(b) }; TL(l).items.unshift(t); return clone(t); },
+    patch: (b, l, id) => { const t = TT(l, id); for (const k in b) if (b[k] === null) delete t[k]; else t[k] = b[k]; return clone(t); }, remove: (l, id) => { TT(l, id); TL(l).items = TL(l).items.filter(t => t.id !== id); } } };
   const ctx = vm.createContext({ JSON, Date, console: { log: t => logs.push(t) },
     Calendar: { CalendarList: { list: () => { if (broken) err(broken); return { items: cals.map(({ items, ex, ...c }) => clone(c)) }; } }, Calendars: { insert: b => { const c = { id: 'cal' + cals.length + '@x', accessRole: 'owner', selected: true, backgroundColor: '#9fc6e7', items: [], ex: {}, ...b }; cals.push(c); return { id: c.id }; } }, Events },
     ContentService: { MimeType: { JSON: 'j' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
@@ -55,8 +60,9 @@ const make = () => {
   const cal = (summary, backgroundColor, accessRole = 'owner', more) => { const c = { id: 'c' + cals.length + '@test', summary, backgroundColor, accessRole, selected: true, items: [], ex: {}, ...more }; cals.push(c); return c.id; };
   const T = s => s.length === 10 ? { date: s } : { dateTime: s, timeZone: 'Asia/Taipei' };
   const add = (c, summary, s, e, more) => { const k = cals.find(q => q.id === c || q.summary === c); const v = { id: 'g' + (++seq) + 'abc', status: 'confirmed', summary, start: norm(T(s)), end: norm(T(e)), reminders: { useDefault: true }, organizer: { self: true }, ...more }; k.items.push(v); return v; };
+  const todo = (list, title, due, more) => { let l = tl.find(q => q.title === list); if (!l) tl.push(l = { id: 'L' + tl.length, title: list, items: [] }); if (title) l.items.push({ id: 'T' + ++seq + '-a_b', title, status: 'needsAction', ...(due && { due: due + 'T00:00:00.000Z' }), ...more }); ctx.Tasks = Tasks; };
   const show = c => { const k = cals.find(q => q.id === c || q.summary === c); return k.items.flatMap(e => e.recurrence ? e.status === 'cancelled' ? [] : inst(k, e) : [e]).filter(e => e.status !== 'cancelled').sort((a, b) => val(a.start) - val(b.start)).map(e => `${e.start.date || iso(val(e.start)).slice(0, 16)} ${e.summary}`); };
-  return { ctx, cals, props, logs, calls, cal, add, show, find: (c, id) => find(C(c), id), key: () => vm.runInContext("newKey_('測試')", ctx), post: q => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(q) } }).t), raw: b => ctx.doPost({ postData: { contents: b } }).t, breakIt: m => { broken = m; } };
+  return { todo, tl, ctx, cals, props, logs, calls, cal, add, show, find: (c, id) => find(C(c), id), key: () => vm.runInContext("newKey_('測試')", ctx), post: q => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(q) } }).t), raw: b => ctx.doPost({ postData: { contents: b } }).t, breakIt: m => { broken = m; } };
 };
 module.exports = make;
 if (require.main === module) {
@@ -64,7 +70,7 @@ if (require.main === module) {
   const key = g.key();
   http.createServer((q, r) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
     if (q.url === '/key') return r.end(key); if (q.url === '/newkey') return r.end(g.key());
-    if (q.url === '/ctl') { try { const c = JSON.parse(b); let v = null; if (c.add) v = g.add(...c.add); if (c.break !== undefined) g.breakIt(c.break); if (c.show) v = g.show(c.show); if (c.event) v = g.cals.find(k => k.summary === c.event[0]).items.filter(e => e.summary === c.event[1] && e.status !== 'cancelled'); if (c.drop) { const e = g.cals.flatMap(k => k.items).find(e => e.summary === c.drop); e.status = 'cancelled'; } return r.end(JSON.stringify(v)); } catch (x) { r.statusCode = 500; return r.end(String(x.stack)); } }
+    if (q.url === '/ctl') { try { const c = JSON.parse(b); let v = null; if (c.add) v = g.add(...c.add); if (c.break !== undefined) g.breakIt(c.break); if (c.show) v = g.show(c.show); if (c.event) v = g.cals.find(k => k.summary === c.event[0]).items.filter(e => e.summary === c.event[1] && e.status !== 'cancelled'); if (c.todo) { g.todo(...c.todo); v = 1; } if (c.todos) v = g.tl.flatMap(l => l.items.map(t => ({ ...t, list: l.title }))); if (c.drop) { const e = g.cals.flatMap(k => k.items).find(e => e.summary === c.drop); e.status = 'cancelled'; } return r.end(JSON.stringify(v)); } catch (x) { r.statusCode = 500; return r.end(String(x.stack)); } }
     r.setHeader('Content-Type', 'application/json'); r.end(g.raw(b));
   }); }).listen(+process.argv[2] || 8788);
 }

@@ -31,5 +31,17 @@ t('邀請回覆', () => { const g = box(), e = g.add('甲', '諮詢', '2027-01-2
 t('搜尋', () => { const g = box(); g.week('英語課'); g.add('乙', '英語研習', '2027-02-01', '2027-02-02'); eq(g.go({ a: 'find', q: '英語', from: '2026-01-01T00:00:00Z', to: '2028-01-01T00:00:00Z' }).events.length, 5); });
 t('設定存在 Google 這邊', () => { const g = box(); g.go({ a: 'prefs', prefs: { ink: { x: 'moss' } } }); eq(g.pull().prefs.ink.x, 'moss'); });
 t('一本日曆壞掉不影響別本', () => { const g = box(), real = g.ctx.Calendar.Events.list; g.ctx.Calendar.Events.list = (c, o) => { if (c === g.b) throw new Error('壞了'); return real(c, o); }; g.week(); const r = g.pull(); eq([r.events.length, Object.keys(r.bad)], [4, [g.b]]); });
+t('待辦：沒開服務也沒關係', () => { const g = box(); eq(g.go({ a: 'todo' }), { ok: true, off: 1 }); });
+t('待辦：讀、加、改、勾、換清單、刪', () => {
+  const g = box(); for (let i = 0; i < 7; i++) g.todo('School', '事' + i, i ? '2027-01-0' + i : '', i === 2 ? { notes: '備註' } : {}); g.todo('School', '做完的', '', { status: 'completed' }); g.todo('Home', '');
+  let r = g.go({ a: 'todo' }); eq(r.lists.map(l => l.n), ['School', 'Home']); eq(r.items.length, 7); eq(r.items[2], { id: r.items[2].id, c: 'L0', t: '事2', due: '2027-01-02', d: '備註' });
+  const q = { a: 'tadd', c: 'L1', o: 'same', v: { t: '買木屑', due: '2027-01-09' } }, e = g.go(q).ev; g.go(q); eq(g.tl[1].items.length, 1);
+  eq(g.go({ a: 'tedit', c: 'L1', id: e.id, v: { due: '', t: '買瓜子' } }).ev, { id: e.id, c: 'L1', t: '買瓜子', due: '' });
+  g.go({ a: 'tedit', c: 'L1', id: e.id, v: { done: 1 } }); eq(g.tl[1].items[0].status, 'completed'); g.go({ a: 'tedit', c: 'L1', id: e.id, v: { done: 0 } }); eq(g.tl[1].items[0].status, 'needsAction');
+  const m = g.go({ a: 'tedit', c: 'L0', id: r.items[2].id, to: 'L1', v: { t: '搬家' } }).ev; eq([m.c, m.t, m.due, m.d, g.tl[0].items.length, g.tl[1].items.length], ['L1', '搬家', '2027-01-02', '備註', 7, 2]);
+  g.go({ a: 'tdel', c: 'L1', id: m.id }); eq(g.tl[1].items.length, 1);
+});
+t('待辦：指派的、有子工作的不刪', () => { const g = box(); g.todo('A', '指派', '', { assignmentInfo: {} }); g.todo('A', '爸爸'); const p = g.tl[0].items[1].id; g.todo('A', '孩子', '', { parent: p }); for (const id of [g.tl[0].items[0].id, p]) eq(g.post({ k: g.k, a: 'tdel', c: 'L0', id, o: id }).ok, false); eq(g.tl[0].items.length, 3); });
+t('更新程式：不多給密碼', () => { const g = box(), n = JSON.parse(g.props.keys).length; g.ctx.update(); assert(/還沒開啟/.test(g.logs[0]), g.logs[0]); g.todo('A', 'x'); g.ctx.update(); assert(/待辦也可以用/.test(g.logs[1])); eq(JSON.parse(g.props.keys).length, n); });
 t('自我檢查全過，只動栗子測試，做完清乾淨', () => { const g = box(); g.week(); const was = JSON.stringify(g.cals.slice(0, 3)); g.ctx.start(); assert(/8 項全部通過/.test(g.logs[0]), g.logs.join('\n')); assert(/密碼：([0-9a-f]{4}-){3}/.test(g.logs[1])); eq(JSON.stringify(g.cals.slice(0, 3)), was); eq(g.show('栗子測試'), []); g.ctx.resetAll(); eq(g.post({ k: g.k, a: 'hi' }).error, 'key'); });
 console.log(`${n - bad}/${n} 通過`); process.exit(bad ? 1 : 0);

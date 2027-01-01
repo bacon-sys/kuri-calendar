@@ -79,21 +79,40 @@ const columns = list => {
 
 const dayList = (list, d) => { const l = list.filter(e => e.ds <= d && e.de >= d); return [...l.filter(e => e.bar).sort(order), ...l.filter(e => !e.bar).sort(order)]; };
 /** 撞期：同一天兩件有時間的事重疊。超過四小時的長活動不算，免得一直誤報。 */
-const clash = (list, d) => { const l = list.filter(e => !e.bar && !e.f && e.ds === d && e.E - e.S <= 4 * HOUR && e.E > e.S).sort(order); for (let i = 1; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].S < l[j].E) return [l[j], l[i]]; return null; };
+const clash = (list, d) => { const l = list.filter(e => !e.bar && !e.todo && !e.f && e.ds === d && e.E - e.S <= 4 * HOUR && e.E > e.S).sort(order); for (let i = 1; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].S < l[j].E) return [l[j], l[i]]; return null; };
 const part = t => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h < 5 ? '凌晨' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上'} ${h % 12 || 12}${m === 0 ? ' 點' : ':' + pad(m)}`; };
 
 /** 栗子說的話。[] 裡是要上色的字。 */
 const say = (list, d, now) => {
   const today = ymd(now), l = dayList(list, d), c = clash(list, d);
   if (d !== today) return c ? `${part(c[1].S)}，[2 件事]撞在一起喔。` : l.length ? `這天有 [${l.length} 件事]。` : '這天還沒有安排。';
-  const c2 = c && c[1].E > now ? c : null, next = l.find(e => !e.bar && e.S > now), at = l.find(e => !e.bar && e.S <= now && e.E > now), m = next ? Math.round((next.S - now) / MIN) : 0;
+  const c2 = c && c[1].E > now ? c : null, left = l.filter(e => e.todo && !e.done).length, next = l.find(e => !e.bar && !e.todo && e.S > now), at = l.find(e => !e.bar && !e.todo && e.S <= now && e.E > now), m = next ? Math.round((next.S - now) / MIN) : 0;
   if (next && m <= 30) return `再 [${Math.max(1, m)} 分鐘]就要「${cutText(next.t, 10)}」了。`;
   if (c2) return `${part(c2[1].S)}，[2 件事]撞在一起喔。`;
   if (next) return `下一件是 [${hm(next.S)}]「${cutText(next.t, 10)}」。`;
+  if (left) return `今天還有 [${left} 件待辦]。`;
   if (at) return `這件忙完，[今天]就沒事了。`;
-  return l.some(e => !e.bar) ? '今天的事都過去了，[辛苦了]。' : l.length ? `今天是「${cutText(l[0].t, 10)}」。` : '今天沒有安排，[慢慢來]。';
+  return l.some(e => e.todo) && !l.some(e => !e.bar && !e.todo) ? '待辦都做完了，[辛苦了]。' : l.some(e => !e.bar) ? '今天的事都過去了，[辛苦了]。' : l.length ? `今天是「${cutText(l[0].t, 10)}」。` : '今天沒有安排，[慢慢來]。';
 };
 const cutText = (t, n) => { const a = [...(t || '沒有標題')]; return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
+
+// ---- 待辦 ----
+/** 排進日子裡的樣子：過了日期還沒做的跟著今天走，做完的留在做完那天；排在有時間的行程後面。 */
+const task = (t, today) => { const late = !!t.due && t.due < today && !t.done, ds = t.done || (late ? today : t.due), S = ds ? ms(ds) + DAY - 1 : 0; return { ...t, todo: 1, key: 'todo|' + t.c + '|' + t.id, ds, de: ds, S, E: S, late }; };
+const tasks = (items, did, box, today) => {
+  let l = [...items, ...did.filter(d => !items.some(i => i.id === d.id))];
+  for (const { q, ev } of box) { if (q.a === 'tadd') l = [...l, { ...ev, wait: 1 }]; else if (q.a === 'tdel') l = l.filter(t => t.id !== q.id); else if (q.a === 'tedit') l = l.map(t => t.id === q.id ? { ...t, ...ev, wait: 1 } : t); }
+  return l.map(t => task(t, today));
+};
+
+// ---- 提醒 ----
+/** 現在該響的：時間到了、還沒開始（或剛開始五分鐘內）、還沒響過。整天的事響到當天結束。 */
+const ring = (list, calM, rung, now) => {
+  const out = [];
+  for (const e of list) for (const m of e.m ?? calM(e) ?? []) { const at = e.S - m * MIN, k = `${e.key}@${e.S}-${m}`; if (at <= now && at > now - 8 * DAY && now < (e.a ? e.E : e.S + 5 * MIN) && !rung[k]) out.push({ e, k, m, at }); }
+  return out.sort((a, b) => a.e.S - b.e.S);
+};
+const until = (e, now) => { if (e.a) { const g = gap(ymd(now), e.ds); return g <= 0 ? '今天' : g === 1 ? '明天' : g === 2 ? '後天' : md(e.ds); } const n = Math.round((e.S - now) / MIN), g = gap(ymd(now), e.ds); return n <= 0 ? '現在開始' : n < 60 ? `${n} 分鐘後` : g === 0 ? `今天 ${hm(e.S)}` : g === 1 ? `明天 ${hm(e.S)}` : `${md(e.ds)} ${hm(e.S)}`; };
 
 // ---- 重複 ----
 const CODE = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'], NTH = ['', '一', '二', '三', '四', '五'];
@@ -157,5 +176,5 @@ const remind = (n, allDay) => allDay && n % 1440 ? (() => { const d = Math.ceil(
 const newId = (rnd = n => crypto.getRandomValues(new Uint8Array(n))) => 'kuri' + [...rnd(22)].map(b => '0123456789abcdefghijklmnopqrstuv'[b & 31]).join('');
 const okUrl = u => /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec$/.test(u);
 
-root.Core = { MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, tint, layer, hit, merge, words, remind, newId, okUrl };
+root.Core = { task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, tint, layer, hit, merge, words, remind, newId, okUrl };
 })(typeof module !== 'undefined' ? module.exports : self);

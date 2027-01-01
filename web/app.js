@@ -3,7 +3,8 @@
 const C = Core, $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)], now = () => Date.now();
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei', WD = C.WD;
-const P = { l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14', find: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M15.500 15.500L21 21', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4M8 15a2 2 0 1 0 0 4a2 2 0 0 0 0-4', ok: 'M5 13l4 4L19 7', again: 'M20 11a8 8 0 1 0-2 6.500M20 5v6h-6', pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', bin: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6L6 18', pin: 'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21M12 7.500a2 2 0 1 0 0 4a2 2 0 0 0 0-4', text: 'M5 7h14M5 12h14M5 17h9', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', loop: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1', book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16', who: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6', cam: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', side: 'M4 5h16v14H4zM10 5v14', dots: 'M6 12h.01M12 12h.01M18 12h.01', out: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5' };
+const P = { l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14', find: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M15.500 15.500L21 21', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4M8 15a2 2 0 1 0 0 4a2 2 0 0 0 0-4', ok: 'M5 13l4 4L19 7', again: 'M20 11a8 8 0 1 0-2 6.500M20 5v6h-6', pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', bin: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6L6 18', pin: 'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21M12 7.500a2 2 0 1 0 0 4a2 2 0 0 0 0-4', text: 'M5 7h14M5 12h14M5 17h9', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', loop: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1', book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16', who: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6', cam: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', side: 'M4 5h16v14H4zM10 5v14', dots: 'M6 12h.01M12 12h.01M18 12h.01', out: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5', list: 'M9 7h11M9 12h11M9 17h11M4.500 7h.01M4.500 12h.01M4.500 17h.01' };
+const SEED = '<svg viewBox="0 0 12 18" aria-hidden="true"><path fill="#3B332E" d="M6 0C10 5 12 9 10.500 14 9 18.500 3 18.500 1.500 14 0 9 2 5 6 0Z"/><path fill="none" stroke="#E8DCC4" stroke-width="1.100" d="M6 1v15M5 4c-2 4-2 8-1 11M7 4c2 4 2 8 1 11"/></svg>';
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const rb = (a, n, label, more = '') => `<button class="round" data-a="${a}" aria-label="${label}" title="${label}" ${more}>${ic(n)}</button>`;
 
@@ -11,8 +12,8 @@ const rb = (a, n, label, more = '') => `<button class="round" data-a="${a}" aria
 const KEY = 'kuri-cal', DATA = 'kuri-cal-data';
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const cfg = load(KEY, { url: '', key: '', view: 'month', weeks: 3, first: 0, theme: 'auto', tab: 'cal', off: null, side: innerWidth > 900, len: 60, last: '' });
-const db = load(DATA, { cals: [], prefs: {}, ev: [], got: {}, box: [], seen: 0 });
+const cfg = load(KEY, { url: '', key: '', view: 'month', weeks: 3, first: 0, theme: 'auto', tab: 'cal', off: null, side: innerWidth > 900, len: 60, last: '', bell: false, tlast: '' });
+const db = load(DATA, { cals: [], prefs: {}, ev: [], got: {}, box: [], seen: 0, todo: { lists: [], items: [], off: 1 }, did: [], rung: {} });
 db.ev = db.ev.map(C.ready); db.got = {}; if (innerWidth <= 900) cfg.side = false;
 const saveCfg = () => keep(KEY, cfg);
 let dataT = 0; const saveData = (hard = false) => { clearTimeout(dataT); const f = () => { const a = now() - 45 * C.DAY, z = now() + 120 * C.DAY, o = { ...db, got: {}, ev: db.ev.filter(e => e.E > a && e.S < z).map(C.strip) }; if (!keep(DATA, o)) keep(DATA, { ...o, ev: o.ev.map(({ d, ...e }) => e) }); }; if (hard) f(); else dataT = setTimeout(f, 400); };
@@ -34,23 +35,24 @@ const call = async q => {
 const human = m => /writer access|forbidden|403/i.test(m) ? '這本日曆你只能看，不能改' : /not found|404|deleted|410/i.test(m) ? 'Google 那邊已經沒有這個行程了' : /quota|rate|too many times/i.test(m) ? 'Google 說問得太頻繁了，等一下再試' : /lock|timeout/i.test(m) ? 'Google 忙線中，等一下再試' : /range is empty/i.test(m) ? '結束時間要比開始晚' : m;
 
 // ---- 行程 ----
-let memo = null; const dirty = () => { memo = null; };
+let memo = null, tmemo = null; const dirty = () => { memo = tmemo = null; };
 const offs = () => new Set(cfg.off || []);
 const every = () => memo ??= C.layer(db.ev, db.box);
-const shown = () => { const o = offs(); return every().filter(e => !o.has(e.c)); };
-const byKey = k => every().find(e => e.key === k) || found.get(k);
+const jobs = () => tmemo ??= C.tasks(db.todo.items, db.did.filter(d => d.done === today()), db.box, today());
+const shown = () => { const o = offs(), l = every().filter(e => !o.has(e.c)); return o.has('todo') || db.todo.off ? l : [...l, ...jobs().filter(t => t.ds)]; };
+const byKey = k => every().find(e => e.key === k) || jobs().find(e => e.key === k) || found.get(k);
 const calOf = id => db.cals.find(c => c.id === id);
 let inks = {}; const tints = () => { inks = C.tint(db.cals, db.prefs.ink || {}); };
 const night = () => document.documentElement.dataset.tod === 'night';
 const inkOf = n => C.INK[n]?.[night() ? 2 : 1] || C.INK.slate[1];
-const ink = e => `--k:${inkOf(e.k ? C.OWN[e.k] : inks[e.c])}`;
+const ink = e => e.todo ? `--k:var(${e.late ? '--red' : '--soft'})` : `--k:${inkOf(e.k ? C.OWN[e.k] : inks[e.c])}`;
 const shared = c => { const a = db.prefs.ask?.[c.id]; return a === undefined ? /全.{0,8}校|行事|共用/.test(c.n) : !!a; };
-const canEdit = e => !!calOf(e.c)?.w && !['birthday', 'fromGmail', 'workingLocation'].includes(e.x);
+const canEdit = e => e.todo ? !e.x : !!calOf(e.c)?.w && !['birthday', 'fromGmail', 'workingLocation'].includes(e.x);
 const nameOf = e => e.t || '沒有標題';
 const no = e => e.g?.some(g => g.me && g.s === 'declined');
 
 const range = (ms0) => { const a = ms0[0] + '-01', z = C.monthAdd(ms0.at(-1) + '-01', 1); return [C.ms(a), C.ms(z)]; };
-const wanted = () => { const s = C.span(cfg.view, date, cfg.weeks, cfg.first), l = C.months(s.first, s.n); return [...new Set([...l, sel.slice(0, 7), today().slice(0, 7)])].sort(); };
+const wanted = () => { const s = C.span(cfg.view, date, cfg.weeks, cfg.first), l = C.months(s.first, s.n); return [...new Set([...l, sel.slice(0, 7), today().slice(0, 7), C.plus(today(), 8).slice(0, 7)])].sort(); };
 const runs = l => { const o = []; for (const m of l) { const p = o.at(-1); if (p && C.monthAdd(p.at(-1) + '-01', 1).slice(0, 7) === m) p.push(m); else o.push([m]); } return o; };
 const grab = async list => {
   const v = ver, [a, z] = range(list), skip = cfg.off || [], r = await call({ a: 'pull', from: new Date(a).toISOString(), to: new Date(z).toISOString(), skip });
@@ -60,11 +62,12 @@ const grab = async list => {
   for (const m of list) db.got[m] = now(); db.seen = now(); lost = false; tints(); dirty(); saveData();
   if (Object.keys(r.bad).length) toast(`「${Object.keys(r.bad).map(i => calOf(i)?.n || '').join('、')}」這次沒讀到，先顯示上次的。`);
 };
+const grabTodo = async () => { if (!cfg.key) return; const r = await call({ a: 'todo' }); db.todo = r.off ? { lists: [], items: [], off: 1 } : { lists: r.lists, items: r.items, off: 0 }; db.todoAt = now(); dirty(); saveData(); };
 let pulling = null;
 const pull = (force = false) => pulling ??= (async () => {
-  const need = wanted().filter(m => force || now() - (db.got[m] || 0) > 4 * C.MIN); if (!need.length || !cfg.key) return;
+  const need = wanted().filter(m => force || now() - (db.got[m] || 0) > 4 * C.MIN), todo = force || now() - (db.todoAt || 0) > 4 * C.MIN; if (!cfg.key || (!need.length && !todo)) return;
   busy++; mark();
-  try { for (const l of runs(need)) await grab(l); paint(); }
+  try { const t = todo ? grabTodo().catch(x => { db.todoAt = now(); return x; }) : null; for (const l of runs(need)) await grab(l); const bad = await t; if (bad instanceof Net) throw bad; paint(); ringing(); }
   catch (x) { if (x instanceof Net) { lost = true; paint(); } else if (x.message !== 'key') { toast('讀取沒成功：' + human(x.message)); } return; }
   finally { busy--; mark(); }
   setTimeout(async () => { try { for (const d of [1, -1]) { const m = C.monthAdd((d > 0 ? wanted().at(-1) : wanted()[0]) + '-01', d).slice(0, 7); if (!db.got[m]) { await grab([m]); } } } catch { /* 先不管，翻到再抓 */ } }, 600);
@@ -86,6 +89,7 @@ const pump = async () => {
       toast(`「${C.cutText(op.name, 12)}」沒有存進去：${human(x.message)}`, op.form ? ['重新打開', () => edit(op.form)] : null, 12000); continue;
     }
     ver++; lost = false;
+    if (q.a[0] === 't') { if (r.ev) { const t = r.ev, done = op.ev?.done; db.todo.items = db.todo.items.filter(i => i.id !== q.id && i.id !== t.id); db.did = db.did.filter(i => i.id !== t.id); if (done) db.did.push({ ...t, done }); else db.todo.items.push(t); } else db.todo.items = db.todo.items.filter(i => i.id !== q.id); db.box.shift(); dirty(); saveData(true); paint(); continue; }
     if (q.a === 'del') { db.ev = db.ev.filter(e => !C.hit(op, e)); if (r.undo) toast(`刪掉了「${C.cutText(op.name, 12)}」`, ['復原', () => send({ a: 'back', ...r.undo }, null, { name: op.name })]); }
     else if (r.ev && !q.v?.rr?.length && (!q.r || q.scope === 'one')) { const e = C.ready(r.ev); db.ev = [...db.ev.filter(x => !(x.id === e.id && (x.c === e.c || x.c === q.c))), e]; }
     else { const l = new Set(Object.keys(db.got)); db.got = {}; try { for (const g of runs([...new Set([...wanted(), ...[...l].filter(m => wanted().includes(m))])].sort())) await grab(g); } catch { /* 等下一次更新 */ } }
@@ -93,6 +97,18 @@ const pump = async () => {
   }
   pumping = false; mark();
 };
+
+// ---- 電腦提醒：栗子開著的時候才會跳 ----
+const canBell = () => 'Notification' in self;
+const ringing = (quietly = false) => {
+  if (!cfg.bell || !canBell() || Notification.permission !== 'granted') return; const t = now(), o = offs(), due = C.ring(every().filter(e => !o.has(e.c) && !no(e)), e => calOf(e.c)?.m, db.rung, t); if (!due.length) return;
+  for (const d of due) db.rung[d.k] = d.e.E; for (const k in db.rung) if (db.rung[k] < t - C.DAY) delete db.rung[k]; saveData(true); if (quietly) return;
+  const l = [...new Map(due.map(d => [d.e.key, d.e])).values()];
+  if (l.length > 2) note(`有 ${l.length} 件事要提醒你`, l.slice(0, 7).map(e => `${C.until(e, t)}　${nameOf(e)}`).join('\n'), 'many', l[0]); else for (const e of l) note(nameOf(e), `${C.until(e, t)}${e.l ? '・' + e.l : ''}`, e.key, e);
+};
+const note = async (title, body, tag, e) => { const o = { body, tag: 'kuri-' + tag, icon: 'icon-192.png', requireInteraction: true, data: { d: e?.ds, k: e?.key } }; try { const r = await navigator.serviceWorker?.getRegistration(); if (r?.active) return await r.showNotification(title, o); } catch { /* 改用下面的方式 */ } const n = new Notification(title, o); n.onclick = () => { focus(); show(o.data); n.close(); }; };
+const show = d => { if (!d?.d) return; sel = d.d; cfg.tab = 'day'; go(d.d); setTimeout(() => openPop(d.k, $(`.R [data-k="${CSS.escape(d.k)}"]`)), 80); };
+navigator.serviceWorker?.addEventListener('message', e => e.data?.kuri && show(e.data.kuri));
 
 // ---- 栗子 ----
 const LINES = [[6, '伸個懶腰，[繼續加油]。'], [9, '哈——欠。'], [1, '肚子借你[摸一下]。'], [8, '我在這裡[看著]，不會漏掉的。'], [0, '要記什麼嗎？按 [N] 就可以新增。'], [6, '等一下一起[吃瓜子]好嗎？'], [0, '拖著行程就能[換日期]喔。']];
@@ -109,16 +125,19 @@ const left = () => {
   const tab = `<div class="tab"><button data-a="tab" data-t="cal" aria-pressed="${cfg.tab === 'cal'}">日曆</button><button data-a="tab" data-t="day" aria-pressed="${cfg.tab === 'day'}">${sel === today() ? '今天' : C.md(sel)}</button></div>`;
   return `<aside class="L"><div class="Lh"><h2>${C.mon(date)}月<small>${date.slice(0, 4)}</small></h2>${rb('mini', 'l', '上個月', 'data-n="-1"')}${rb('mini', 'r', '下個月', 'data-n="1"')}</div>${mini}${tab}<div class="low">${cfg.tab === 'day' ? leaf() : cals()}</div>${kuri()}</aside>`;
 };
-const cals = () => { const o = offs(); return db.cals.map(c => `<div class="cal" style="--k:${inkOf(inks[c.id])}"><button role="checkbox" aria-checked="${!o.has(c.id)}" data-a="cal" data-c="${esc(c.id)}"><i>${ic('ok')}</i><span title="${esc(c.n)}">${esc(c.n)}</span></button>${rb('calset', 'dots', c.n + '的設定', `data-c="${esc(c.id)}"`)}</div>`).join('') || '<p class="soft">正在讀取日曆…</p>'; };
+const cals = () => { const o = offs(); return db.cals.map(c => `<div class="cal" style="--k:${inkOf(inks[c.id])}"><button role="checkbox" aria-checked="${!o.has(c.id)}" data-a="cal" data-c="${esc(c.id)}"><i>${ic('ok')}</i><span title="${esc(c.n)}">${esc(c.n)}</span></button>${rb('calset', 'dots', c.n + '的設定', `data-c="${esc(c.id)}"`)}</div>`).join('') + (db.todo.off || !db.cals.length ? '' : `<div class="cal" style="--k:var(--soft)"><button role="checkbox" aria-checked="${!o.has('todo')}" data-a="cal" data-c="todo"><i>${ic('ok')}</i><span>待辦</span></button></div>`) || '<p class="soft">正在讀取日曆…</p>'; };
+const tick = e => `<button class="tick" data-a="tick" data-k="${esc(e.key)}" aria-label="${e.done ? '還沒做完' : '完成'}：${esc(nameOf(e))}" aria-pressed="${!!e.done}">${e.done ? SEED : '<i></i>'}</button>`;
+let idle = false;
+const qt = e => `<div class="q T ${e.wait ? 'wait' : ''} ${e.done ? 'done' : ''}" style="${ink(e)}">${tick(e)}<button data-a="open" data-k="${esc(e.key)}"><b>${esc(nameOf(e))}</b>${e.late ? `<small class="red">${C.md(e.due)} 就該做了</small>` : ''}</button></div>`;
 const leaf = () => {
-  const l = C.dayList(shown(), sel);
-  return `<section class="leaf"><h3>${C.num(sel)}<small>${C.mon(sel)} 月<br>星期${WD[C.wday(sel)]}</small>${rb('leaf', 'l', '前一天', 'data-n="-1"')}${rb('leaf', 'r', '後一天', 'data-n="1"')}</h3>${l.map(e => `<button class="q ${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}"><s>${e.bar ? '整天' : C.hm(e.S)}</s><span><b>${esc(nameOf(e))}</b>${e.bar ? e.ds !== e.de ? `<small>${C.md(e.ds)} 到 ${C.md(e.de)}</small>` : '' : `<small>到 ${C.hm(e.E)}${e.l ? '・' + esc(e.l) : ''}</small>`}</span></button>`).join('') || '<p class="soft" style="padding:8px 0 12px;border-top:1.5px solid var(--line)">沒有行程</p>'}${db.cals.some(c => c.w) ? `<button class="plus" data-a="new" data-d="${sel}">${ic('plus')}這天新增</button>` : ''}</section>`;
+  const l = C.dayList(shown(), sel), free = sel === today() && !db.todo.off && !offs().has('todo') ? jobs().filter(t => !t.ds) : [];
+  return `<section class="leaf"><h3>${C.num(sel)}<small>${C.mon(sel)} 月<br>星期${WD[C.wday(sel)]}</small>${rb('leaf', 'l', '前一天', 'data-n="-1"')}${rb('leaf', 'r', '後一天', 'data-n="1"')}</h3>${l.map(e => e.todo ? qt(e) : `<button class="q ${e.wait ? 'wait' : ''}" style="${ink(e)}" data-a="open" data-k="${esc(e.key)}"><s>${e.bar ? '整天' : C.hm(e.S)}</s><span><b>${esc(nameOf(e))}</b>${e.bar ? e.ds !== e.de ? `<small>${C.md(e.ds)} 到 ${C.md(e.de)}</small>` : '' : `<small>到 ${C.hm(e.E)}${e.l ? '・' + esc(e.l) : ''}</small>`}</span></button>`).join('') || '<p class="soft" style="padding:8px 0 12px;border-top:1.5px solid var(--line)">沒有行程</p>'}${db.cals.some(c => c.w) ? `<button class="plus" data-a="new" data-d="${sel}">${ic('plus')}這天新增</button>` : ''}${free.length ? `<button class="plus" data-a="free" aria-expanded="${idle}">${ic(idle ? 'list' : 'list')}有空再做　${free.length} 件</button>${idle ? free.map(qt).join('') : ''}` : ''}</section>`;
 };
 
 // ---- 右頁 ----
 const NUM = '〇一二三四五六';
 const top = () => `<header class="bar">${rb('side', 'side', cfg.side ? '收起左頁' : '打開左頁')}<h1>${C.title(cfg.view, date, cfg.weeks, cfg.first)}</h1><span class="row" style="gap:0">${rb('step', 'l', '往前', 'data-n="-1"')}${rb('step', 'r', '往後', 'data-n="1"')}</span><button class="ghost" data-a="today">今天</button><span class="grow"></span><div class="seg">${[['day', '日'], ['week', '週'], ['weeks', NUM[cfg.weeks] + '週'], ['month', '月']].map(([v, n]) => `<button data-a="view" data-v="${v}" aria-pressed="${cfg.view === v}">${n}</button>`).join('')}</div><span class="tools">${rb('again', 'again', '和 Google 同步')}${rb('find', 'find', '搜尋')}${rb('set', 'gear', '設定')}</span><button class="btn" data-a="new">${ic('plus')}新增</button></header>${lost ? `<div class="note"><span>現在連不上 Google，先看上次的內容。${db.box.length ? `有 ${db.box.length} 個改動等著送出。` : ''}</span><button class="ghost" data-a="again">再試一次</button></div>` : ''}`;
-const ev = e => `<div class="ev ${e.wait ? 'wait' : ''} ${no(e) ? 'no' : ''}" style="${ink(e)}" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${C.hm(e.S)}–${C.hm(e.E)} ${esc(nameOf(e))}"><i></i><s>${C.hm(e.S)}</s><span>${esc(nameOf(e))}</span></div>`;
+const ev = e => e.todo ? `<div class="ev T ${e.wait ? 'wait' : ''} ${e.done ? 'done' : ''}" style="${ink(e)}" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${esc(nameOf(e))}">${tick(e)}<span>${esc(nameOf(e))}</span></div>` : `<div class="ev ${e.wait ? 'wait' : ''} ${no(e) ? 'no' : ''}" style="${ink(e)}" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${C.hm(e.S)}–${C.hm(e.E)} ${esc(nameOf(e))}"><i></i><s>${C.hm(e.S)}</s><span>${esc(nameOf(e))}</span></div>`;
 const cls = d => `${C.wday(d) % 6 === 0 ? 'we' : ''} ${d === today() ? 'now' : ''} ${d === sel && (d !== today() || cfg.tab === 'day') && cfg.side ? 'sel' : ''}`;
 const grid = box => {
   const s = C.span(cfg.view, date, cfg.weeks, cfg.first), rows = s.n / 7, small = innerWidth <= 900, head = small ? 27 : 33, h = (box.clientHeight - (small ? 26 : 30)) / rows, room = h - head - 1, low = small ? 17 : 22, max = Math.max(1, Math.floor(room / low)), lh = Math.max(low, Math.min(small ? 20 : 25, Math.floor(room / max))), list = shown(); let o = '';
@@ -136,11 +155,11 @@ const grid = box => {
 };
 const HH = 54;
 const times = (box, y) => {
-  const s = C.span(cfg.view, date, 1, cfg.first), days = Array.from({ length: s.n }, (_, i) => C.plus(s.first, i)), list = shown(), w = C.week(s.first, list, s.n), depth = Math.max(0, ...days.map((_, i) => w.depth(i))), lh = 26;
+  const s = C.span(cfg.view, date, 1, cfg.first), days = Array.from({ length: s.n }, (_, i) => C.plus(s.first, i)), list = shown().map(e => e.todo ? { ...e, bar: true } : e), w = C.week(s.first, list, s.n), depth = Math.max(0, ...days.map((_, i) => w.depth(i))), lh = 26;
   const blocks = d => { const a = C.ms(d), z = a + C.DAY; return C.columns(list.filter(e => !e.bar && e.ds <= d && e.de >= d).map(e => ({ ...e, S: Math.max(e.S, a), E: Math.min(e.E, z), S0: e.S, E0: e.E }))).map(({ e, col, n }) => { const t = (e.S - a) / C.HOUR * HH, h = Math.max(20, (e.E - e.S) / C.HOUR * HH - 2), one = h < 42; return `<div class="blk ${h < 24 ? 'tiny' : ''} ${one ? 'one' : ''} ${e.wait ? 'wait' : ''} ${no(e) ? 'no' : ''}" style="${ink(e)};top:${t}px;height:${h}px;left:calc(${col}*(100% - 8px)/${n} + 2px);width:calc((100% - 8px)/${n} - 2px)" role="button" tabindex="0" data-a="open" data-k="${esc(e.key)}" title="${C.hm(e.S0)}–${C.hm(e.E0)} ${esc(nameOf(e))}"><b>${esc(nameOf(e))}</b>${one ? '' : `<small>${n > 1 ? C.hm(e.S0) : `${C.hm(e.S0)} – ${C.hm(e.E0)}`}${e.l && n === 1 && h > 62 ? '・' + esc(e.l) : ''}</small>`}${canEdit(e) ? '<u></u>' : ''}</div>`; }).join(''); };
   const t = now(), nl = `<div class="nowline" style="top:${(t - C.ms(today())) / C.HOUR * HH}px">${pet(.2)}</div>`;
   box.style.cssText = `--n:${s.n};--hh:${HH}px;--lh:${lh}px`;
-  box.innerHTML = `<div class="Th"><span></span>${days.map(d => `<button class="${cls(d)}" data-a="pick" data-d="${d}">星期${WD[C.wday(d)]}<b>${C.num(d)}</b></button>`).join('')}</div><div class="Ta" style="height:${depth * lh + 7}px"><small>整天</small>${days.map(d => `<div data-a="newday" data-d="${d}"></div>`).join('')}${w.bars.map(b => `<div class="B ${b.pre ? 'pre' : ''} ${b.post ? 'post' : ''} ${b.e.wait ? 'wait' : ''}" style="${ink(b.e)};border-left:0;left:calc(58px + ${b.a}*(100% - 58px)/${s.n} + 4px);width:calc(${b.z - b.a + 1}*(100% - 58px)/${s.n} - 8px);top:${3 + b.l * lh}px" role="button" tabindex="0" data-a="open" data-k="${esc(b.e.key)}">${esc(nameOf(b.e))}</div>`).join('')}</div><div class="Ts"><div class="Tb"><div class="hours">${Array.from({ length: 23 }, (_, i) => `<span style="top:${(i + 1) * HH}px">${i + 1}:00</span>`).join('')}</div>${days.map(d => `<div class="col ${cls(d)}" data-d="${d}">${blocks(d)}${d === today() ? nl : ''}</div>`).join('')}</div></div>`;
+  box.innerHTML = `<div class="Th"><span></span>${days.map(d => `<button class="${cls(d)}" data-a="pick" data-d="${d}">星期${WD[C.wday(d)]}<b>${C.num(d)}</b></button>`).join('')}</div><div class="Ta" style="height:${depth * lh + 7}px"><small>整天</small>${days.map(d => `<div data-a="newday" data-d="${d}"></div>`).join('')}${w.bars.map(b => `<div class="B ${b.e.todo ? 'T' : ''} ${b.e.done ? 'done' : ''} ${b.pre ? 'pre' : ''} ${b.post ? 'post' : ''} ${b.e.wait ? 'wait' : ''}" style="${ink(b.e)};border-left:0;left:calc(58px + ${b.a}*(100% - 58px)/${s.n} + 4px);width:calc(${b.z - b.a + 1}*(100% - 58px)/${s.n} - 8px);top:${3 + b.l * lh}px" role="button" tabindex="0" data-a="open" data-k="${esc(b.e.key)}">${b.e.todo ? tick(b.e) : ''}${esc(nameOf(b.e))}</div>`).join('')}</div><div class="Ts"><div class="Tb"><div class="hours">${Array.from({ length: 23 }, (_, i) => `<span style="top:${(i + 1) * HH}px">${i + 1}:00</span>`).join('')}</div>${days.map(d => `<div class="col ${cls(d)}" data-d="${d}">${blocks(d)}${d === today() ? nl : ''}</div>`).join('')}</div></div>`;
   const q = $('.Ts', box); box.style.setProperty('--sb', q.offsetWidth - q.clientWidth + 'px'); if (y >= 0) q.scrollTop = y; else { const f = Math.min(...list.filter(e => !e.bar && e.ds >= days[0] && e.ds <= days.at(-1)).map(e => (e.S - C.ms(e.ds)) / C.HOUR), 8); q.scrollTop = Math.max(0, f - .4) * HH; }
 };
 
@@ -161,14 +180,16 @@ const go = (d, v) => { date = d; if (v) cfg.view = v; saveCfg(); shut(); paint()
 const shut = () => { if (!pop) return; pop = null; $('#pop').hidden = true; };
 const when = e => e.a ? e.ds === e.de ? C.full(e.ds) + '　整天' : `${C.full(e.ds)} 到 ${C.full(e.de)}` : e.ds === C.ymd(e.E) || (!e.over && !e.bar) ? `${C.full(e.ds)}　${C.hm(e.S)} – ${C.hm(e.E)}` : `${C.full(e.ds)} ${C.hm(e.S)} 到 ${C.full(C.ymd(e.E))} ${C.hm(e.E)}`;
 const links = t => esc(t).replace(/https?:\/\/[^\s<>"'）」，。、]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.length > 46 ? u.slice(0, 44) + '…' : u}</a>`);
+const place2 = (box, at) => { box.hidden = false; box.style.cssText = ''; const r = at?.getBoundingClientRect?.() || { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 }, W = box.offsetWidth, H = box.offsetHeight;
+  box.style.left = Math.max(10, r.right + 10 + W < innerWidth ? r.right + 10 : r.left - W - 10 > 10 ? r.left - W - 10 : Math.min(r.left, innerWidth - W - 10)) + 'px'; box.style.top = Math.max(10, Math.min(r.top - 20, innerHeight - H - 10)) + 'px'; };
+const popTask = (e, at) => { const box = $('#pop'), l = db.todo.lists.find(l => l.id === e.c); box.innerHTML = `<div class="top">${canEdit(e) ? rb('edit', 'pen', '修改') + rb('del', 'bin', '刪除') : ''}${rb('shut', 'x', '關閉')}</div><h2 style="${ink(e)}"><i></i>${esc(nameOf(e))}</h2><p class="soft" style="margin:3px 0 0 28px">${e.done ? '做完了' : e.due ? C.full(e.due) + (e.late ? '　已經過了' : '') : '沒有日期'}</p>${e.d ? `<div class="ln">${ic('text')}<p class="long">${links(e.d)}</p></div>` : ''}<div class="ln">${ic('list')}<p>${esc(l?.n || '待辦')}</p></div><div class="btns"><button class="btn ${e.done ? 'line' : ''}" data-a="tick" data-k="${esc(e.key)}">${e.done ? '還沒做完' : '做完了'}</button></div>`; place2(box, at); };
 const openPop = (key, at) => {
-  const e = byKey(key); if (!e) return; pop = key; const c = calOf(e.c), w = canEdit(e), me = e.g?.find(g => g.me), box = $('#pop');
+  const e = byKey(key); if (!e) return; pop = key; if (e.todo) return popTask(e, at); const c = calOf(e.c), w = canEdit(e), me = e.g?.find(g => g.me), box = $('#pop');
   const place = e.l && (/^https?:/.test(e.l) ? links(e.l) : `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.l)}" target="_blank" rel="noopener noreferrer">${esc(e.l)}</a>`), d = C.words(e.d);
   const bell = e.m ? e.m.length ? e.m.map(n => C.remind(n, e.a)).join('、') : '' : !e.a && c?.m.length ? c.m.map(n => C.remind(n)).join('、') : '';
   const ln = (i, h) => h ? `<div class="ln">${ic(i)}<p>${h}</p></div>` : '';
   box.innerHTML = `<div class="top">${w ? rb('edit', 'pen', '修改') + rb('del', 'bin', '刪除') : ''}${e.h ? `<a class="round" href="${esc(/^https:\/\/www\.google\.com\/calendar\//.test(e.h) ? e.h : 'https://calendar.google.com/')}" target="_blank" rel="noopener noreferrer" title="在 Google 日曆打開" aria-label="在 Google 日曆打開">${ic('out')}</a>` : ''}${rb('shut', 'x', '關閉')}</div><h2 style="${ink(e)}"><i></i>${esc(nameOf(e))}</h2><p class="soft" style="margin:3px 0 0 28px">${when(e)}</p>${ln('loop', e.r ? '<span id="rule">重複的行程</span>' : '')}${ln('pin', place)}${e.u ? ln('cam', `<a href="${esc(/^https:\/\//.test(e.u) ? e.u : '')}" target="_blank" rel="noopener noreferrer">加入視訊會議</a>`) : ''}${d ? `<div class="ln">${ic('text')}<p class="long">${links(d)}</p></div>` : ''}${ln('bell', bell)}${ln('who', e.g ? e.g.map(g => `${esc(g.n)}${{ accepted: '（參加）', declined: '（不參加）', tentative: '（不一定）' }[g.s] || ''}`).join('\n') : '')}${ln('book', esc(c?.n || ''))}${me && !me.o && w ? `<div class="pick" style="margin-top:14px">${[['accepted', '參加'], ['tentative', '不一定'], ['declined', '不參加']].map(([s, n]) => `<button data-a="rsvp" data-s="${s}" aria-pressed="${me.s === s}">${n}</button>`).join('')}</div>` : ''}${e.wait ? '<p class="soft small" style="margin-top:10px">正在存到 Google…</p>' : ''}`;
-  box.hidden = false; box.style.cssText = ''; const r = at?.getBoundingClientRect?.() || { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 }, W = box.offsetWidth, H = box.offsetHeight;
-  box.style.left = Math.max(10, r.right + 10 + W < innerWidth ? r.right + 10 : r.left - W - 10 > 10 ? r.left - W - 10 : Math.min(r.left, innerWidth - W - 10)) + 'px'; box.style.top = Math.max(10, Math.min(r.top - 20, innerHeight - H - 10)) + 'px';
+  place2(box, at);
   if (e.r) rule(e).then(o => { if (pop === key && $('#rule')) $('#rule').textContent = C.ruleText(o, e.ds); }).catch(() => {});
 };
 const rules = new Map(), rule = async e => { const k = e.c + e.r; if (!rules.has(k)) rules.set(k, C.ruleRead((await call({ a: 'get', c: e.c, id: e.r })).rr)); return rules.get(k); };
@@ -192,14 +213,28 @@ const blank = (d = sel, at = null, end = null) => {
   const t = new Date(), h = d === today() ? Math.min(23, t.getHours() + 1) : 9, S = at ?? C.ms(d) + h * C.HOUR, E = end ?? S + cfg.len * C.MIN, c = calOf(cfg.last)?.w ? cfg.last : (db.cals.find(c => c.p && c.w) || db.cals.find(c => c.w))?.id;
   return { key: '', t: '', a: false, s: C.ymd(S), st: C.hm0(S), e: C.ymd(E), et: C.hm0(E), rr: null, m: null, c, k: '', l: '', d: '' };
 };
+const blankT = d => ({ todo: 1, key: '', t: '', due: d || '', c: db.todo.lists.some(l => l.id === cfg.tlast) ? cfg.tlast : db.todo.lists[0]?.id, d: '' });
+const fromT = e => ({ todo: 1, key: e.key, old: { ...e }, t: e.t, due: e.due || '', c: e.c, d: e.d || '' });
 const from = e => ({ key: e.key, old: C.strip(e), t: e.t, a: !!e.a, s: e.ds, st: e.a ? '09:00' : C.hm0(e.S), e: e.a ? e.de : C.ymd(e.E), et: e.a ? '10:00' : C.hm0(e.E), rr: e.r ? undefined : null, m: e.m ? [...e.m] : null, c: e.c, k: e.k || '', l: e.l || '', d: C.words(e.d) });
 let F = null;
 const edit = f => { shut(); F = f; openSheet(formView); const t = $('#f-t'); if (!f.key) t.focus(); if (f.rr === undefined) { const e = f.old; rule(e).then(r => { if (F !== f) return; f.rr = f.rr0 = r; fresh(); }).catch(() => { if (F === f) { f.rrBad = true; fresh(); } }); } };
 const MINS = [0, 5, 10, 30, 60, 1440, 2880, 10080], DAYM = [240, 960, 2400, 9600];
+const kind = f => f.key || db.todo.off ? '' : `<div class="seg kind"><button data-a="kind" data-v="" aria-pressed="${!f.todo}">行程</button><button data-a="kind" data-v="1" aria-pressed="${!!f.todo}">待辦</button></div>`;
+const taskView = () => { const f = F; return `<div class="top"><h2>${f.key ? '修改待辦' : '新增'}</h2>${kind(f)}<button class="x" data-a="close" aria-label="關閉">×</button></div><input type="text" id="f-t" data-f="t" class="wide name" placeholder="要做什麼？" aria-label="標題" value="${esc(f.t)}" autocomplete="off" maxlength="1000"><div id="hint"></div>
+<div class="f first"><span class="lb">日期</span><div class="grow"><input type="date" data-f="due" value="${f.due}" aria-label="日期"><span class="pick">${[['', '有空再做'], [today(), '今天'], [C.plus(today(), 1), '明天']].map(([d, n]) => `<button data-a="due" data-d="${d}" aria-pressed="${f.due === d}">${n}</button>`).join('')}</span></div></div>
+<div class="f"><label for="f-c">清單</label><div class="grow"><select id="f-c" data-f="c" class="wide">${db.todo.lists.map(l => `<option value="${esc(l.id)}" ${l.id === f.c ? 'selected' : ''}>${esc(l.n)}</option>`).join('')}</select></div></div>
+<div class="f up"><label for="f-d" style="padding-top:9px">備註</label><div class="grow"><textarea id="f-d" data-f="d">${esc(f.d)}</textarea></div></div><p class="soft small">會存進 Google Tasks。Google Tasks 只記日期，沒有幾點。</p>
+<p class="err" id="f-err"></p><div class="btns">${f.key ? '<button class="btn red" data-a="del2">刪除</button><span class="grow"></span>' : ''}<button class="btn line" data-a="close">取消</button><button class="btn" data-a="save">儲存</button></div>`; };
+const saveTask = () => {
+  const f = F, t = f.t.trim(); if (!t) { $('#f-err').textContent = '要寫一下是什麼事。'; return; } if (!f.c) return; f.t = t;
+  if (!f.key) { const id = C.newId(); cfg.tlast = f.c; saveCfg(); close(); send({ a: 'tadd', c: f.c, id, v: { t, due: f.due, d: f.d } }, { id, c: f.c, t, due: f.due, d: f.d }, { name: t, form: f }); return toast(f.due ? `記好了：${C.full(f.due)}` : '記好了，放在「有空再做」。'); }
+  const v = {}, o = f.old; if (t !== o.t) v.t = t; if (f.d !== (o.d || '')) v.d = f.d; if (f.due !== (o.due || '')) v.due = f.due; const to = f.c !== o.c ? f.c : undefined; close(); if (!Object.keys(v).length && !to) return; send({ a: 'tedit', c: o.c, id: o.id, v, ...(to && { to }) }, { ...v, ...(to && { c: to }) }, { name: t, form: f });
+};
 const formView = () => {
+  if (F.todo) return taskView();
   const f = F, c = calOf(f.c), list = [...C.ruleList(f.s)], names = { '': '不重複', WORK: '每個上班日（一到五）' }, hitR = f.rr === undefined ? null : list.find(([k, r]) => k !== 'X' && C.ruleSame(r, f.rr, f.s)), custom = f.rr && (f.cus || !hitR), ms = [...new Set([...(f.a ? DAYM : MINS), ...(f.m || [])])].sort((a, b) => a - b);
   const own = f.k ? C.OWN[f.k] : '';
-  return `<div class="top"><h2>${f.key ? '修改行程' : '新增行程'}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>
+  return `<div class="top"><h2>${f.key ? '修改行程' : db.todo.off ? '新增行程' : '新增'}</h2>${kind(f)}<button class="x" data-a="close" aria-label="關閉">×</button></div>
 <input type="text" id="f-t" data-f="t" class="wide name" placeholder="要做什麼？" aria-label="標題" value="${esc(f.t)}" autocomplete="off" maxlength="1000"><div id="hint"></div>
 <div class="f first"><span class="lb">整天</span><button role="switch" aria-checked="${f.a}" data-a="allday" aria-label="整天"><span class="sw"></span></button></div>
 <div class="f"><span class="lb">開始</span><div class="grow"><input type="date" data-f="s" value="${f.s}" aria-label="開始日期" required>${f.a ? '' : `<input type="time" data-f="st" value="${f.st}" aria-label="開始時間" required>`}<span class="soft">星期${WD[C.wday(f.s)]}</span></div></div>
@@ -216,10 +251,11 @@ const customView = f => { const r = f.rr, d = f.s; return `<div class="f"><span 
 const lenText = f => { if (f.a) { const n = C.gap(f.s, f.e) + 1; return n > 1 ? `共 ${n} 天` : ''; } const m = Math.round((C.ms(f.e) - C.ms(f.s)) / C.MIN) + mins(f.et) - mins(f.st); return m <= 0 ? '' : m < 60 ? `${m} 分鐘` : m < 1440 ? `${+(m / 60).toFixed(2)} 小時` : ''; };
 const mins = t => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
 const fresh = () => { if (!F || !$('.sheet')) return; const s = $('.sheet'), y = s.scrollTop, id = document.activeElement?.id || '', fld = document.activeElement?.dataset?.f; s.innerHTML = formView(); s.scrollTop = y; (id && $('#' + id) || fld && $(`[data-f=${fld}]`))?.focus({ preventScroll: true }); hint(); };
-const hint = () => { const h = $('#hint'); if (!h) return; const r = F.key || F.said === F.t ? null : When.read(F.t, now()); F.hint = r; h.innerHTML = r ? `<div class="hint"><span>${r.bare ? '' : C.full(C.ymd(r.at)) + ' '}${r.day ? '' : C.hm(r.at) + (r.end ? ` – ${C.hm(r.end)}` : '')}「${esc(r.t)}」</span><button class="btn" data-a="said">照這樣填</button></div>` : ''; };
+const hint = () => { const h = $('#hint'); if (!h) return; const r = F.key || F.said === F.t ? null : When.read(F.t, now()); F.hint = r; h.innerHTML = r ? `<div class="hint"><span>${r.bare && !F.todo ? '' : C.full(C.ymd(r.at)) + ' '}${r.day || F.todo ? '' : C.hm(r.at) + (r.end ? ` – ${C.hm(r.end)}` : '')}「${esc(r.t)}」</span><button class="btn" data-a="said">照這樣填</button></div>` : ''; };
 const toEnd = (f, was) => { const d = C.ms(was.e) + mins(was.et) * C.MIN - C.ms(was.s) - mins(was.st) * C.MIN; if (f.a) f.e = C.plus(f.s, Math.max(0, C.gap(was.s, was.e))); else { const E = C.ms(f.s) + mins(f.st) * C.MIN + Math.max(0, d); f.e = C.ymd(E); f.et = C.hm0(E); } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const save = async () => {
+  if (F.todo) return saveTask();
   const f = F, err = t => { $('#f-err').textContent = t; $('#f-err').scrollIntoView({ block: 'nearest' }); };
   f.t = f.t.trim(); const day = /^\d{4}-\d\d-\d\d$/;
   if (!day.test(f.s) || !day.test(f.e) || (!f.a && (!f.st || !f.et))) return err('日期或時間還沒填完整。');
@@ -249,9 +285,10 @@ const change = (e, v, view, { scope, n, to }, form, done) => {
   rules.delete(e.c + e.r); const sv = { ...view }; if (!v.s) { delete sv.s; delete sv.e; delete sv.a; } for (const k of ['t', 'l', 'd', 'k', 'm']) if (!(k in v)) delete sv[k];
   send({ a: 'edit', c: e.c, id: e.id, ...(e.r && { r: e.r, scope }), v, ...(to && { to }), n }, sv, { S: e.S, name: nameOf(e), form, done });
 };
-const remove = async e => { shut(); const r = await before(e, '刪除'); if (!r) { if (F) close(); return; } F = null; close(); send({ a: 'del', c: e.c, id: e.id, ...(e.r && { r: e.r, scope: r.scope }), n: r.n }, null, { S: e.S, name: nameOf(e) }); };
+const remove = async e => { shut(); if (e.todo) { F = null; close(); return send({ a: 'tdel', c: e.c, id: e.id }, null, { name: nameOf(e) }); } const r = await before(e, '刪除'); if (!r) { if (F) close(); return; } F = null; close(); send({ a: 'del', c: e.c, id: e.id, ...(e.r && { r: e.r, scope: r.scope }), n: r.n }, null, { S: e.S, name: nameOf(e) }); };
 /** 拖到別的時間。 */
 const shift = async (e, S, E) => {
+  if (e.todo) { const old = e.due || ''; send({ a: 'tedit', c: e.c, id: e.id, v: { due: S } }, { due: S }, { name: nameOf(e) }); return toast(`移到 ${C.full(S)}`, ['復原', () => send({ a: 'tedit', c: e.c, id: e.id, v: { due: old } }, { due: old }, { name: nameOf(e) })]); }
   const loc = t => `${C.ymd(t)}T${C.hm0(t)}`, r = await before(e, '修改'); if (!r) { close(); return paint(); } close();
   const a = e.a, v = a ? { s: S, e: E } : { s: loc(S), e: loc(E) }, view = a ? { s: S, e: E, a: 1 } : { s: new Date(S).toISOString(), e: new Date(E).toISOString(), a: 0 };
   const back = () => { const q = every().find(x => x.id === e.id && x.c === e.c); if (q) change(q, a ? { s: e.s, e: e.e } : { s: loc(e.S), e: loc(e.E) }, { s: e.s, e: e.e, a: a ? 1 : 0 }, { scope: e.r ? 'one' : '', n: r.n }); };
@@ -270,6 +307,8 @@ const seg = (a, v, l) => `<div class="seg">${l.map(([k, n]) => `<button data-a="
 const ago = t => !t ? '還沒用過' : now() - t < 2 * C.HOUR ? '剛剛用過' : C.gap(C.ymd(t), today()) === 0 ? '今天用過' : `${C.gap(C.ymd(t), today())} 天前用過`;
 const setView = () => `<div class="top"><h2>設定</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><h3>畫面</h3>
 <div class="set"><span>亮度</span>${seg('theme', cfg.theme, [['auto', '自動'], ['day', '白天'], ['night', '夜燈']])}</div><div class="set"><span>多週檢視一次看</span>${seg('weeks', cfg.weeks, [2, 3, 4, 5, 6].map(n => [n, n + ' 週']))}</div><div class="set"><span>一週從哪天開始</span>${seg('first', cfg.first, [[0, '星期日'], [1, '星期一']])}</div><div class="set"><span>新行程預設多長</span>${seg('len', cfg.len, [[30, '30 分'], [60, '1 小時'], [90, '1.5 小時']])}</div>
+${canBell() ? `<h3>提醒</h3><button class="set" role="switch" aria-checked="${cfg.bell && Notification.permission === 'granted'}" data-a="bellset"><span>這台電腦要跳提醒<br><small class="soft">${Notification.permission === 'denied' ? '瀏覽器擋住了通知，請到網址列左邊的網站設定改成允許' : '照每個行程設定的時間。栗子要開著（可以縮小）才會跳'}</small></span><span class="sw"></span></button>${cfg.bell && Notification.permission === 'granted' ? '<div class="set"><span>看看通知長什麼樣子</span><button class="btn line" data-a="belltry">試一則</button></div>' : ''}` : ''}
+<h3>待辦</h3>${db.todo.off ? '<p class="soft">還沒開啟。到 Apps Script 換成新版程式、加入 Google Tasks API，就能在手帳裡看到 Google Tasks。</p>' : `<div class="set first"><span>Google Tasks 已經接上<br><small class="soft">${db.todo.lists.length} 個清單，${db.todo.items.length} 件還沒做完</small></span></div>`}
 <h3>裝置和密碼</h3><p class="soft small">每台裝置用自己的密碼。掉了或換機時，在這裡單獨停用就好。</p>${keys ? keys.l.map(k => `<div class="set"><span>${esc(k.n)}${k.id === keys.me ? '（這一台）' : ''}<br><small class="soft">${C.md(C.ymd(k.at))} 建立・${ago(k.seen)}</small></span>${k.id === keys.me ? '' : `<button class="btn line" data-a="offkey" data-i="${esc(k.id)}">停用</button>`}</div>`).join('') : '<p class="soft" style="padding:10px 0">正在讀取…</p>'}${made ? `<div class="set"><div><p>新密碼只會顯示這一次：</p><p class="code">${esc(made)}</p></div></div>` : '<div class="set"><span>要在另一台裝置使用</span><button class="btn line" data-a="newkey">產生一組密碼</button></div>'}
 <h3>連線</h3><div class="set"><span>${db.seen ? `上次更新 ${C.md(C.ymd(db.seen))} ${C.hm(db.seen)}` : '還沒更新過'}<br><small class="soft">檢查只會用「栗子測試」日曆，做完會清掉</small></span><button class="btn line" data-a="check">檢查連線</button></div>${checks ? `<p style="padding-bottom:8px">${checks === 1 ? '正在檢查，大約要 20 秒…' : typeof checks === 'string' ? `<span class="red">${esc(checks)}</span>` : checks.map(c => `${c[1] ? '✓' : '✗'} ${esc(c[0])}${c[1] ? '' : `<span class="red">（${esc(c[2])}）</span>`}`).join('<br>')}</p>` : ''}<div class="set"><span>這台不再使用<br><small class="soft">清掉這台的網址、密碼和行程，Google 日曆不受影響</small></span><button class="btn red" data-a="forget">登出</button></div>`;
 const calView = () => { const c = calOf(sheet.c); return `<div class="top"><h2>${esc(c.n)}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div><div class="inks" style="padding:6px 4px 16px">${Object.entries(C.INK).map(([n, v]) => `<button data-a="ink" data-k="${n}" style="--k:${inkOf(n)}" aria-pressed="${inks[c.id] === n}" title="${v[0]}" aria-label="${v[0]}">${ic('ok')}</button>`).join('')}</div>${c.w ? `<button class="set" role="switch" aria-checked="${shared(c)}" data-a="askcal"><span>改之前先問我<br><small class="soft">適合和別人共用的日曆</small></span><span class="sw"></span></button>` : '<p class="soft">這本日曆只能看，不能改。</p>'}<button class="set" data-a="only"><span>只看這一本</span></button>`; };
@@ -303,15 +342,18 @@ const ACT = {
   cal: b => { const o = offs(), c = b.dataset.c; if (o.has(c)) { o.delete(c); db.got = {}; } else o.add(c); cfg.off = [...o]; saveCfg(); paint(); pull(); }, calset: b => openSheet(calView, { c: b.dataset.c, slim: true }),
   only: () => { const c = sheet.c; cfg.off = db.cals.filter(q => q.id !== c).map(q => q.id); db.got = {}; saveCfg(); close(); paint(); pull(); }, ink: b => prefs(p => { p.ink = { ...inks, [sheet.c]: b.dataset.k }; }), askcal: () => { const c = calOf(sheet.c), v = !shared(c); prefs(p => { (p.ask ??= {})[c.id] = v ? 1 : 0; }); },
   poke: () => { const l = LINES.filter(q => q[1] !== mood?.t), q = l[Math.floor(Math.random() * l.length)]; mood = { pose: q[0], t: q[1] }; clearTimeout(ACT.pt); ACT.pt = setTimeout(() => { mood = null; paint(); }, 7000); if ($('.hello')) pets(); else paint(); },
-  shut, edit: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再改。'); edit(from(e)); }, del: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再刪。'); F = null; remove(e); }, del2: () => { const e = byKey(F.key); if (e) remove(e); else close(); },
+  shut, edit: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再改。'); edit(e.todo ? fromT(e) : from(e)); }, del: () => { const e = byKey(pop); if (!e) return; if (e.wait) return toast('正在存到 Google，等一下再刪。'); F = null; remove(e); }, del2: () => { const e = byKey(F.key); if (e) remove(e); else close(); },
+  tick: b => { const e = byKey(b.dataset.k); if (!e) return; shut(); if (e.wait) return toast('正在存到 Google，等一下再勾。'); const done = e.done ? '' : today(); send({ a: 'tedit', c: e.c, id: e.id, v: { done: done ? 1 : 0 } }, { done }, { name: nameOf(e) }); if (done) toast(`收好一顆瓜子：${C.cutText(nameOf(e), 14)}`, null, 2600); }, free: () => { idle = !idle; paint(); },
+  kind: b => { const f = F, t = f.t; F = b.dataset.v ? { ...blankT(f.s || f.due), t, d: f.d } : { ...blank(f.due || sel), t, d: f.d }; fresh(); $('#f-t').focus(); }, due: b => { F.due = b.dataset.d; fresh(); },
   rsvp: b => { const e = byKey(pop); shut(); send({ a: 'rsvp', c: e.c, id: e.id, s: b.dataset.s }, null, { name: nameOf(e) }); },
   close: () => close(), answer: b => { const a = asking; asking = null; if (a) { $('#shade').hidden = true; $('#shade').innerHTML = ''; sheet = null; a(b.dataset.v); } }, save,
   allday: () => { F.a = !F.a; F.m = null; if (F.a && F.e > F.s && F.et === '00:00') F.e = C.plus(F.e, -1); if (!F.a && F.e === F.s && F.et <= F.st) { const E = C.ms(F.s) + mins(F.st) * C.MIN + cfg.len * C.MIN; F.e = C.ymd(E); F.et = C.hm0(E); } fresh(); },
   bell: b => { const m = b.dataset.m; if (m === 'auto') F.m = null; else if (m === 'none') F.m = []; else { const s = new Set(F.m || []); if (s.has(+m)) s.delete(+m); else s.add(+m); F.m = [...s].sort((a, b) => a - b); } fresh(); }, own: b => { F.k = b.dataset.k; fresh(); },
   rday: b => { const r = F.rr, c = b.dataset.c, l = new Set(r.by.length ? r.by : [C.CODE[C.wday(F.s)]]); if (l.has(c)) { if (l.size > 1) l.delete(c); } else l.add(c); F.rr = { ...r, by: C.CODE.filter(q => l.has(q)) }; F.cus = true; fresh(); },
-  said: () => { const r = F.hint, was = { ...F }; if (!r) return; F.t = r.t; F.said = r.t; if (!r.bare) F.s = C.ymd(r.at); if (r.day) { F.a = true; F.e = F.s; } else { F.a = false; F.st = C.hm0(r.at); if (r.end) { F.e = C.gap(C.ymd(r.at), C.ymd(r.end)) ? C.plus(F.s, 1) : F.s; F.et = C.hm0(r.end); } else toEnd(F, was.a ? { ...was, e: was.s, st: '09:00', et: C.hm0(C.ms(was.s) + (540 + cfg.len) * C.MIN) } : was); } fresh(); $('#f-t').focus(); },
+  said: () => { const r = F.hint, was = { ...F }; if (!r) return; if (F.todo) { F.t = F.said = r.t; F.due = C.ymd(r.at); fresh(); return $('#f-t').focus(); } F.t = r.t; F.said = r.t; if (!r.bare) F.s = C.ymd(r.at); if (r.day) { F.a = true; F.e = F.s; } else { F.a = false; F.st = C.hm0(r.at); if (r.end) { F.e = C.gap(C.ymd(r.at), C.ymd(r.end)) ? C.plus(F.s, 1) : F.s; F.et = C.hm0(r.end); } else toEnd(F, was.a ? { ...was, e: was.s, st: '09:00', et: C.hm0(C.ms(was.s) + (540 + cfg.len) * C.MIN) } : was); } fresh(); $('#f-t').focus(); },
   hit: b => { const e = found.get(b.dataset.k); close(); sel = e.ds; cfg.tab = 'day'; go(e.ds); setTimeout(() => openPop(e.key, $(`.R [data-k="${CSS.escape(e.key)}"]`)), 60); },
   set: async () => { keys = null; checks = null; openSheet(setView); try { const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { keys = { l: [], me: '' }; } if (sheet?.view === setView) reSheet(); },
+  bellset: async () => { if (cfg.bell && Notification.permission === 'granted') cfg.bell = false; else { const p = await Notification.requestPermission(); cfg.bell = p === 'granted'; if (cfg.bell) ringing(true); } saveCfg(); reSheet(); }, belltry: () => note('教學研究會', '10 分鐘後・這是試看的通知', 'try', null),
   theme: b => { cfg.theme = b.dataset.v; saveCfg(); paint(); reSheet(); }, weeks: b => { cfg.weeks = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, first: b => { cfg.first = +b.dataset.v; saveCfg(); paint(); reSheet(); pull(); }, len: b => { cfg.len = +b.dataset.v; saveCfg(); reSheet(); },
   newkey: async b => { b.disabled = true; try { made = (await call({ a: 'newkey', name: '還沒連線的裝置' })).key; const r = await call({ a: 'keys' }); keys = { l: r.keys, me: r.dev }; } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
   offkey: async b => { b.disabled = true; try { await call({ a: 'offkey', id: b.dataset.i }); keys.l = keys.l.filter(k => k.id !== b.dataset.i); toast('停用了，那台要重新連線才能用。'); } catch { toast('現在連不上，等一下再試。'); } reSheet(); },
@@ -336,7 +378,7 @@ document.addEventListener('change', e => {
   const f = e.target.dataset.f, v = e.target.value; if (!F || !f || ['t', 'l', 'd'].includes(f)) return; const was = { ...F }, r = F.rr;
   if (f === 's' || f === 'st') { if (!v) return; F[f] = v; toEnd(F, was); if (f === 's' && r && !r.odd) { const k = C.ruleList(was.s).find(([, q]) => C.ruleSame(q, r, was.s)); if (k && !F.cus) F.rr = C.ruleList(v).find(q => q[0] === k[0])[1]; else if (r.f === 'MONTHLY') F.rr = { ...r, by: r.by.length ? [C.nthCode(v)] : [], md: r.by.length ? 0 : C.num(v) }; else if (r.f === 'WEEKLY' && r.by.length === 1) F.rr = { ...r, by: [C.CODE[C.wday(v)]] }; } }
   else if (f === 'e' || f === 'et') { if (v) F[f] = v; }
-  else if (f === 'c') { F.c = v; }
+  else if (f === 'c') { F.c = v; } else if (f === 'due') F.due = v;
   else if (f === 'rr') { F.cus = v === 'X'; F.rr = v === 'X' ? r ? { ...r } : C.ruleList(F.s)[2][1] : C.ruleList(F.s).find(q => q[0] === v)[1]; if (!v) F.rr = null; }
   else if (f === 'ri') F.rr = { ...r, i: Math.min(99, Math.max(1, +v || 1)) }; else if (f === 'rf') F.rr = { ...r, f: v, by: v === 'WEEKLY' ? [C.CODE[C.wday(F.s)]] : [], md: v === 'MONTHLY' ? C.num(F.s) : 0 };
   else if (f === 'rm') F.rr = { ...r, by: v === 'n' ? [C.nthCode(F.s)] : [], md: v === 'n' ? 0 : C.num(F.s) }; else if (f === 'ru') F.rr = { ...r, u: v === 'u' ? C.monthAdd(F.s, 3) : '', n: v === 'n' ? 10 : 0 }; else if (f === 'rud') F.rr = { ...r, u: v || r.u }; else if (f === 'rn') F.rr = { ...r, n: Math.min(500, Math.max(1, +v || 1)) };
@@ -358,7 +400,7 @@ const under = (x, y, q) => document.elementsFromPoint(x, y).find(e => e.matches(
 const snap = (col, y) => Math.max(0, Math.min(1440, Math.round((y - col.getBoundingClientRect().top) / HH * 4) * 15));
 document.addEventListener('pointerdown', e => {
   if (e.button || e.pointerType === 'touch' || sheet || $('.hello')) return; const b = e.target.closest('.ev,.B,.blk'), col = e.target.closest('.col'), cell = under(e.clientX, e.clientY, '.C');
-  if (b && !b.closest('.Ta')) { const v = byKey(b.dataset.k); if (!v || v.wait || !canEdit(v)) return; drag = { v, b, x: e.clientX, y: e.clientY, mode: b.matches('.blk') ? e.target.matches('u') ? 'size' : 'time' : 'day', day: (cell || col)?.dataset.d, id: e.pointerId }; if (drag.mode === 'time') drag.off = snap(col, e.clientY) - (v.S - C.ms(col.dataset.d)) / C.MIN; }
+  if (b && !b.closest('.Ta')) { const v = byKey(b.dataset.k); if (!v || v.wait || v.done || !canEdit(v) || e.target.closest('.tick')) return; drag = { v, b, x: e.clientX, y: e.clientY, mode: b.matches('.blk') ? e.target.matches('u') ? 'size' : 'time' : 'day', day: (cell || col)?.dataset.d, id: e.pointerId }; if (drag.mode === 'time') drag.off = snap(col, e.clientY) - (v.S - C.ms(col.dataset.d)) / C.MIN; }
   else if (col && db.cals.some(c => c.w)) drag = { mode: 'new', col, x: e.clientX, y: e.clientY, a: Math.floor(snap(col, e.clientY) / 30) * 30, day: col.dataset.d };
 });
 document.addEventListener('pointermove', e => {
@@ -375,7 +417,7 @@ const endDrag = ok => {
   const g = drag; if (!g) return; drag = null; document.body.style.cursor = ''; g.g?.remove(); g.n?.remove(); g.b?.classList.remove('dim'); g.c?.classList.remove('drop');
   if (!g.on) { if (ok && g.mode === 'new' && !pop) { const S = C.ms(g.day) + g.a * C.MIN; quiet = now() + 50; edit(blank(g.day, S, S + cfg.len * C.MIN)); } return; }
   quiet = now() + 60; if (!ok) return; const v = g.v;
-  if (g.mode === 'day') { const n = g.c && g.day ? C.gap(g.day, g.c.dataset.d) : 0; if (!n) return; if (v.a) shift(v, C.plus(v.ds, n), C.plus(v.de, n + 1)); else { const S = C.ms(C.plus(v.ds, n)) + (v.S - C.ms(v.ds)); shift(v, S, S + v.E - v.S); } return; }
+  if (g.mode === 'day') { const n = g.c && g.day ? C.gap(g.day, g.c.dataset.d) : 0; if (!n) return; if (v.todo) shift(v, C.plus(v.ds, n)); else if (v.a) shift(v, C.plus(v.ds, n), C.plus(v.de, n + 1)); else { const S = C.ms(C.plus(v.ds, n)) + (v.S - C.ms(v.ds)); shift(v, S, S + v.E - v.S); } return; }
   const at = C.ms(g.to.dataset.d), S = at + g.A * C.MIN, E = at + g.Z * C.MIN; if (g.mode === 'new') return edit(blank(g.to.dataset.d, S, E)); if (S !== v.S || E !== v.E) shift(v, S, E);
 };
 document.addEventListener('pointerup', () => endDrag(true)); document.addEventListener('pointercancel', () => endDrag(false));
@@ -384,9 +426,10 @@ document.addEventListener('pointerup', () => endDrag(true)); document.addEventLi
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { shut(); paint(); }, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { roll(); paint(); pump(); pull(); } else saveData(true); });
 addEventListener('online', () => { lost = false; pump(); pull(true); });
-let was = today(); const roll = () => { const t = today(); if (t !== was) { if (sel === was) sel = t; if (date === was) date = t; was = t; } };
+let was = today(); const roll = () => { const t = today(); if (t !== was) { if (sel === was) sel = t; if (date === was) date = t; was = t; dirty(); } };
 setInterval(() => { if (document.hidden || !cfg.key) return; roll(); if (!sheet && !pop && !drag) paint(); pump(); pull(); }, C.MIN);
-self.kuriTest = { db, cfg, pull, pump };
+setInterval(() => { roll(); ringing(); if (document.hidden && cfg.bell && cfg.key) pull(); }, 20000);
+self.kuriTest = { db, cfg, pull, pump, ringing, call };
 if (cfg.key && cfg.url) { tints(); paint(); pull(true); pump(); } else hello();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 document.fonts?.ready.then(() => paint());
