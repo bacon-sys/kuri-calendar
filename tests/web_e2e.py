@@ -69,6 +69,10 @@ with sync_playwright() as p:
     c = g.locator(f'.col[data-d="{day(w(6))}"]').bounding_box(); top = g.locator('.Ts').bounding_box()['y'] + 60; g.mouse.move(c['x'] + 50, top); g.mouse.down(); g.mouse.move(c['x'] + 50, top + 50, steps=4); g.mouse.move(c['x'] + 50, top + 108, steps=4); g.mouse.up(); g.wait_for_selector('#f-t'); t('拉出一段新行程', g.input_value('[data-f=s]') == day(w(6)) and g.inner_text('#f-len').startswith('2')); g.keyboard.press('Escape'); g.keyboard.press('d'); g.wait_for_selector('.TG'); g.wait_for_timeout(200); shot('11-day'); t('日只有一欄', g.locator('.col').count() == 1)
     # Google 那邊改
     g.keyboard.press('x'); ctl(add=['家庭日曆', '爺爺生日', day(w(2)), day(w(3))]); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")'); t('Google 新增的會出現', True); ctl(drop='爺爺生日'); act('again'); g.wait_for_selector('.B:has-text("爺爺生日")', state='detached'); t('Google 刪掉的會消失', True)
+    # 圖示
+    act('tab', 0); t('日曆清單每本都有圖示', g.locator('.cal[style] .im').count() >= 6);
+    g.locator('.cal:has-text("會議研習")').hover(); g.locator('.cal:has-text("會議研習") .round').click(); t('猜的圖示先選好', g.get_attribute('.marks [aria-pressed=true]', 'data-k') == 'talk'); shot('32-mark'); g.click('[data-a=mark][data-k=star]'); g.wait_for_timeout(300); t('換圖示', g.get_attribute('.marks [aria-pressed=true]', 'data-k') == 'star' and 'star' in g.evaluate("Object.values(kuriTest.db.prefs.mark)")); g.click('[data-a=mark][data-k=talk]'); g.wait_for_timeout(300); g.keyboard.press('Escape')
+    for v, want in (('week', True), ('weeks', False), ('month', False)): g.click(f'.bar [data-v={v}]'); g.wait_for_timeout(250); t(f'{v} 放不放圖示', (g.locator('.R .im').count() > 0) == want)
     # 撕日曆
     act('tab', 1); n0 = g.inner_text('.leaf h3 b'); fly = lambda: g.locator('.flying').count()
     g.click('[data-a=leaf] >> nth=1'); t('往後會撕下一張', fly() == 1 and g.inner_text('.leaf h3 b') != n0); g.wait_for_timeout(800); t('撕完不留下來', fly() == 0); g.click('[data-a=leaf] >> nth=0'); t('往前會貼回去', fly() == 2 and g.inner_text('.leaf h3 b') == n0); g.wait_for_timeout(700)

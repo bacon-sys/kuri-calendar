@@ -149,6 +149,8 @@ const PICK = { moss: '2', grape: '3', coral: '4', gold: '5', clay: '6', blue: '7
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const hue = h => { const [r, g, b] = rgb(h), x = Math.max(r, g, b), n = Math.min(r, g, b), d = x - n; if (d < .08) return -1; const t = x === r ? (g - b) / d % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4; return (t * 60 + 360) % 360; };
 /** 沒選過顏色的日曆，挑和 Google 最接近、而且還沒被用掉的。 */
+/** 看日曆的名字猜圖示，猜不到就用星星；主要日曆是旗子 */
+const mark = (n, main) => (/課表|課程表|功課/.test(n) ? 'book' : /線上|直播/.test(n) ? 'desk' : /會議|研習/.test(n) ? 'talk' : /家庭|家人|家裡|我家/.test(n) ? 'home' : /校/.test(n) ? 'school' : /節慶|假日|節日/.test(n) ? 'lamp' : main || /活動/.test(n) ? 'flag' : 'star');
 const tint = (cals, picked = {}) => {
   const out = {}, used = new Set(); for (const c of cals) if (INK[picked[c.id]]) { out[c.id] = picked[c.id]; used.add(picked[c.id]); }
   for (const c of cals) { if (out[c.id]) continue; const h = /^#[0-9a-f]{6}$/i.test(c.bg) ? hue(c.bg) : -1, far = k => { const q = hue(INK[k][1]); return (k === 'slate' ? h < 0 ? 0 : 200 : h < 0 ? 300 : Math.min(Math.abs(q - h), 360 - Math.abs(q - h))) + (used.has(k) ? 75 : 0) + (['coral', 'cocoa', 'indigo'].includes(k) ? 30 : 0); }; out[c.id] = Object.keys(INK).sort((a, b) => far(a) - far(b))[0]; used.add(out[c.id]); }
@@ -180,5 +182,5 @@ const remind = (n, allDay) => allDay && n % 1440 ? (() => { const d = Math.ceil(
 const newId = (rnd = n => crypto.getRandomValues(new Uint8Array(n))) => 'kuri' + [...rnd(22)].map(b => '0123456789abcdefghijklmnopqrstuv'[b & 31]).join('');
 const okUrl = u => /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec$/.test(u);
 
-root.Core = { ruleShift, ruleCut, task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, tint, layer, hit, merge, words, remind, newId, okUrl };
+root.Core = { ruleShift, ruleCut, task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, mark, tint, layer, hit, merge, words, remind, newId, okUrl };
 })(typeof module !== 'undefined' ? module.exports : self);

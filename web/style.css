@@ -119,3 +119,12 @@ input[type=text],input[type=url],input[type=time],input[type=date],input[type=nu
 #toast{bottom:calc(86px + env(safe-area-inset-bottom));width:calc(100% - 20px)}.hello{border-radius:0;min-height:100%;max-width:none;box-shadow:none}#pop{bottom:calc(10px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{body{background:#fff;overflow:visible}.L,.ring,.bar .seg,.bar .tools,.bar .btn,.bar .ghost,.bar .round,#toast{display:none!important}.R{box-shadow:none;padding:0}#view{padding:0}}
+
+/* 行程前面的小圖示：淡底圓章，跟著日曆走。三週和月的格子太窄，不放 */
+.im{--z:1.34em;font-style:normal;flex:none;display:inline-grid;place-items:center;width:var(--z);height:var(--z);border-radius:50%;color:var(--k);background:color-mix(in srgb,transparent 78%,var(--k));vertical-align:-.28em}.im svg{width:72%;height:72%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.q:not(.T){grid-template-columns:52px auto minmax(0,1fr)}.q .im{align-self:start;margin:-.02em 0 -.1em}
+@media(min-width:901px){.q:not(.T){grid-template-columns:42px auto minmax(0,1fr)}}
+.blk .im,.B .im,.Bq .im{margin-right:.28em}.blk.one .im,.B .im,.Bq .im{--z:1.24em;vertical-align:-.24em}.blk.one .im svg,.B .im svg,.Bq .im svg{width:76%;height:76%}
+.cell .ev .im{--z:calc(var(--wf) + 3px)}.cell .ev .im svg{width:76%;height:76%;stroke-width:2.6}
+.cal .im{font-size:17px;margin-right:-3px}
+.marks{display:flex;flex-wrap:wrap;gap:8px;padding:2px 4px 14px}.marks button{border-radius:50%;display:grid}.marks .im{font-size:28px}.marks [aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 5.5px var(--k)}
