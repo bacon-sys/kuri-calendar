@@ -128,3 +128,12 @@ input[type=text],input[type=url],input[type=time],input[type=date],input[type=nu
 .cell .ev .im{--z:calc(var(--wf) + 3px)}.cell .ev .im svg{width:76%;height:76%;stroke-width:2.6}
 .cal .im{font-size:17px;margin-right:-3px}
 .marks{display:flex;flex-wrap:wrap;gap:8px;padding:2px 4px 14px}.marks button{border-radius:50%;display:grid}.marks .im{font-size:28px}.marks [aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 5.5px var(--k)}
+
+/* 待辦：還沒做的整條珊瑚紅，圓圈打勾，過期的圓圈裡有驚嘆號；做完的不上色 */
+:root{--todo:#C65C4C;--todoink:#FFFDF8}:root[data-tod=night]{--todo:#BE6254;--todoink:#FFF8F0}
+.tick i,.G .tick i,.Ta .tick i,.cell .tick i{border-radius:50%!important;font-style:normal;font-size:.72em;line-height:1;display:grid!important;place-items:center;color:var(--k)}
+.ev.T.due,.B.T.due,.q.T.due{background:var(--todo);color:var(--todoink)}
+.ev.T{margin-left:0}.ev.T.due{padding:0 4px 0 2px;border-radius:5px}.ev.T.due:hover{background:color-mix(in srgb,var(--todo) 90%,var(--ink))}
+.G .ev.T.due,.cell .ev.T.due{height:calc(var(--lh) - 1.5px);margin-bottom:1.5px}.cell .ev.T.due{padding:0 5px 0 2px}
+.P .G .ev.T.due{height:calc(var(--lh) - 1px);margin-bottom:1px;padding:0 2px;border-radius:4px;background:var(--todo);color:var(--todoink);box-shadow:none}
+.q.T.due{border-radius:10px;margin:3px 0;padding:7px 10px 7px 8px;border-top:0;grid-template-columns:30px 1fr;gap:8px}.q.T.due .red{color:inherit}

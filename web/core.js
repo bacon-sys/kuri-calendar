@@ -45,6 +45,9 @@ const ready = e => {
 };
 const order = (a, b) => a.S - b.S || b.E - a.E || (a.t < b.t ? -1 : 1);
 
+/** 同一天裡：還沒做的待辦在最上面，做完的沉到最下面，行程照時間 */
+const rank = e => (e.todo ? e.done ? 2 : 0 : 1), daily = (a, b) => rank(a) - rank(b) || order(a, b);
+
 /** 一列七天：長條排進不重疊的層，其他照時間排在各天。 */
 const week = (first, list, n = 7) => {
   const last = plus(first, n - 1), lanes = [], bars = [], days = Array.from({ length: n }, () => []);
@@ -54,7 +57,7 @@ const week = (first, list, n = 7) => {
     while ((lanes[l] ??= []).some(([p, q]) => a <= q && z >= p)) l++;
     lanes[l].push([a, z]); bars.push({ e, a, z, l, pre: e.ds < first, post: e.de > last });
   }
-  for (const e of on.filter(e => !e.bar).sort(order)) { const i = gap(first, e.ds); if (i >= 0) days[i].push(e); }
+  for (const e of on.filter(e => !e.bar).sort(daily)) { const i = gap(first, e.ds); if (i >= 0) days[i].push(e); }
   return { bars, days, depth: i => lanes.reduce((m, r, l) => r.some(([p, q]) => i >= p && i <= q) ? l + 1 : m, 0) };
 };
 /** 格子放不下時：先留最後一行給「還有幾件」。 */
@@ -77,7 +80,7 @@ const columns = list => {
   flush(); return out;
 };
 
-const dayList = (list, d) => { const l = list.filter(e => e.ds <= d && e.de >= d); return [...l.filter(e => e.bar).sort(order), ...l.filter(e => !e.bar).sort(order)]; };
+const dayList = (list, d) => { const l = list.filter(e => e.ds <= d && e.de >= d); return [...l.filter(e => e.bar).sort(order), ...l.filter(e => !e.bar).sort(daily)]; };
 /** 撞期：同一天兩件有時間的事重疊。超過四小時的長活動不算，免得一直誤報。 */
 const clash = (list, d) => { const l = list.filter(e => !e.bar && !e.todo && !e.f && e.ds === d && e.E - e.S <= 4 * HOUR && e.E > e.S).sort(order); for (let i = 1; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].S < l[j].E) return [l[j], l[i]]; return null; };
 const part = t => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h < 5 ? '凌晨' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上'} ${h % 12 || 12}${m === 0 ? ' 點' : ':' + pad(m)}`; };
