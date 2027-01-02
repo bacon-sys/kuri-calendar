@@ -145,7 +145,7 @@ navigator.serviceWorker?.addEventListener('message', e => e.data?.kuri && show(e
 const LINES = [[6, '伸個懶腰，[繼續加油]。'], [9, '哈——欠。'], [1, '肚子借你[摸一下]。'], [8, '我在這裡[看著]，不會漏掉的。'], [0, '要記什麼嗎？按 [N] 就可以新增。'], [6, '等一下一起[吃瓜子]好嗎？'], [0, '拖著行程就能[換日期]喔。']];
 const nap = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
 const pet = (k, st = '') => `<div class="pet" data-a="poke" style="width:${250 * k}px;height:${262 * k}px;${st}" title="栗子"><canvas data-s="${k}"></canvas></div>`;
-const talk = t => esc(t).replace(/\[(.+?)\]/g, '<em>$1</em>');
+const talk = t => C.phrases(t).map(p => `${/^\s/.test(p) ? ' ' : ''}<span>${esc(p.trim()).replace(/\[(.+?)\]/g, '<em>$1</em>')}</span>${/\s$/.test(p) ? ' ' : ''}`).join('');
 const pets = () => { for (const c of $$('.pet canvas')) { Kuri.draw(c, c.dataset.p ? JSON.parse(c.dataset.p) : mood ? { seeds: 0, pose: mood.pose } : nap() ? { seeds: 0, pose: 0, asleep: true } : { seeds: 0, pose: 0 }); c.style.transform = `scale(${c.dataset.s})`; } };
 const kuri = () => { const big = cfg.tab === 'cal' && innerHeight > 840, t = mood ? mood.t : C.say(shown(), cfg.tab === 'day' ? sel : today(), now()); return big ? `<div class="kuri big"><p class="say">${talk(t)}</p>${pet(.58)}</div>` : `<div class="kuri">${pet(innerHeight < 700 ? .25 : .35)}<p class="say">${talk(t)}</p></div>`; };
 

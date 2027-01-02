@@ -86,6 +86,8 @@ const clash = (list, d) => { const l = list.filter(e => !e.bar && !e.todo && !e.
 const part = t => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h < 5 ? '凌晨' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上'} ${h % 12 || 12}${m === 0 ? ' 點' : ':' + pad(m)}`; };
 
 /** 栗子說的話。[] 裡是要上色的字。 */
+/** 把一句話切成不會從中間斷開的小段：標點後、重點前、「」前可以換行，詞不會被拆開 */
+const phrases = t => t.split(/(?<=[，。？、！])(?![。」])|(?=[[「])|(?<=\])(?=[^，。？、！\]「[]{4})/).filter(Boolean).reduce((l, p) => (l.length && l[l.length - 1].trim().length < 2 ? l[l.length - 1] += p : l.push(p), l), []);
 const say = (list, d, now) => {
   const today = ymd(now), l = dayList(list, d), c = clash(list, d);
   if (d !== today) return c ? `${part(c[1].S)}，[2 件事]撞在一起喔。` : l.length ? `這天有 ${[[l.filter(e => !e.todo).length, '件事'], [l.filter(e => e.todo).length, '件待辦']].filter(x => x[0]).map(([n, w]) => `[${n} ${w}]`).join('、')}。` : '這天還沒有安排。';
@@ -185,5 +187,5 @@ const remind = (n, allDay) => allDay && n % 1440 ? (() => { const d = Math.ceil(
 const newId = (rnd = n => crypto.getRandomValues(new Uint8Array(n))) => 'kuri' + [...rnd(22)].map(b => '0123456789abcdefghijklmnopqrstuv'[b & 31]).join('');
 const okUrl = u => /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec$/.test(u);
 
-root.Core = { ruleShift, ruleCut, task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, mark, tint, layer, hit, merge, words, remind, newId, okUrl };
+root.Core = { ruleShift, ruleCut, task, tasks, ring, until, MIN, HOUR, DAY, WD, CODE, INK, OWN, PICK, pad, ymd, ms, plus, gap, wday, num, mon, hm, hm0, md, full, weekOf, monthAdd, span, step, title, months, ready, strip, order, week, fit, columns, dayList, clash, part, say, cutText, ruleRead, ruleMake, ruleText, ruleList, ruleSame, nthCode, isLast, mark, phrases, tint, layer, hit, merge, words, remind, newId, okUrl };
 })(typeof module !== 'undefined' ? module.exports : self);
